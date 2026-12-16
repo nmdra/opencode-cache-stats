@@ -5,15 +5,24 @@
   "engines": {
     "node": ">=26.4.0"
   },
-  "workspaces": ["plugins/cache-stats"],
+  "packageManager": "npm@12.2.2",
+  "workspaces": [
+    "plugins/cache-stats"
+  ],
   "scripts": {
     "test": "tsx --test plugins/cache-stats/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "pack:plugin": "npm pack -w opencode-cache-stats --dry-run"
   },
   "devDependencies": {
-    "@opencode/theme": "2.1.4",
-    "@opentui/core": "0.6.8",
-    "@opentui/solid": "0.6.8",
+    "@biomejs/biome": "^2.6.11",
+    "@opencode/theme": "2.5.1",
+    "@opentui/core": "0.9.18",
+    "@opentui/solid": "0.9.18",
     "@types/node": "^24.0.0",
     "solid-js": "^1.9.0",
     "tsx": "^4.20.0",
