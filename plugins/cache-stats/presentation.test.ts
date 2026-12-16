@@ -20,6 +20,9 @@ test("uses a compact dialog instead of scaling the layout with a wide terminal",
   assert.equal(dialogLayout(200, 60).width, 58);
   assert.equal(dialogLayout(200, 60).bodyHeight, 12);
   assert.equal(dialogLayout(80, 24).bodyHeight, 12);
+  assert.equal(dialogLayout(80, 24).singleNav, true);
+  assert.equal(dialogLayout(60, 24).singleNav, false);
+  assert.equal(dialogLayout(56, 24).singleNav, false);
 });
 
 test("reserves space for fixed headers and footer at short terminal heights", () => {

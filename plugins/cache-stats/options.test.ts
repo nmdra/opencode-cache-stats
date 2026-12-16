@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_OPTIONS, parseOptions } from "./options.ts";
+import { DEFAULT_OPTIONS, parseOptions, parseScope, parseView } from "./options.ts";
 import { DEFAULT_THRESHOLDS } from "./presentation.ts";
 
 test("uses defaults when plugin options are absent or malformed", () => {
@@ -27,4 +27,15 @@ test("accepts nested or flat hit thresholds and rejects non-descending limits", 
     good: 80,
     fair: 50,
   });
+});
+
+test("validates remembered view and scope preferences", () => {
+  assert.equal(parseView("models"), "models");
+  assert.equal(parseView("help"), "summary");
+  assert.equal(parseView("nope"), "summary");
+  assert.equal(parseView(undefined), "summary");
+  assert.equal(parseScope("subagents"), "subagents");
+  assert.equal(parseScope("main"), "main");
+  assert.equal(parseScope("everything"), "all");
+  assert.equal(parseScope(null), "all");
 });

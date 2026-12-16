@@ -36,7 +36,7 @@ The plugin uses V2's `context.data.listen()` for step completion/failure, compac
 
 The dialog and sidebar share refresh work for the same selected session. While either watches a session, a 30-second reconciliation recovers missed events; the interval is configurable and can be disabled. Press **r** to request an immediate refresh. If a refresh fails, the plugin keeps the last complete snapshot and clearly marks it stale. Live refreshes reuse cached finalized pages and normally read only the newest page for each message type. Long or wide session trees can still take longer on the first read. A live view is not a transaction across the whole session tree.
 
-The sidebar uses V2's `sidebar.content` slot. It shows the cache hit rate and request count for assistant steps in the selected session and its descendants. Click the indicator to open the dialog. To disable the indicator, use the plugin's `sidebar: false` option. When no dialog or sidebar watches a session, the plugin clears the session's timers and cancels reads in progress. When the plugin unloads, it also removes the event listener and UI registrations.
+The sidebar uses V2's `sidebar.content` slot. It shows the cache hit rate, a mini hit bar, and request and token totals for assistant steps in the selected session and its descendants. Click the indicator to open the dialog. To disable the indicator, use the plugin's `sidebar: false` option. When no dialog or sidebar watches a session, the plugin clears the session's timers and cancels reads in progress. When the plugin unloads, it also removes the event listener and UI registrations.
 
 ## Recent-request trend
 
@@ -46,9 +46,9 @@ Narrow layouts show fewer samples. The displayed rate uses those visible samples
 
 ## Presentation and navigation
 
-Summary, Models, Usage, and Agents share a fixed header and footer. The dialog has one scrollable body. Use Tab/Shift+Tab and Left/Right to select views. Press **f** to select the scope. When you change a view or scope, the body returns to the top. Live updates do not change the selection. Press **h** to open help in the same dialog. Help keeps the live subscription and the previous view.
+Summary, Models, Usage, and Agents share a fixed header and footer. The dialog has one scrollable body. Use Tab/Shift+Tab and Left/Right to select views, or press **1**–**4** to jump directly. Press **f** to select the scope. When you change a view or scope, the body returns to the top. Live updates do not change the selection. The plugin remembers the last view and scope across dialog openings and TUI restarts. Press **h** to open help in the same dialog. Help keeps the live subscription and the previous view.
 
-Presentation helpers limit the dialog width to the host's medium size. They reserve space for controls before they calculate the body height. The header puts the session title next to `Cache Stat |`. Native terminal-cell truncation shortens long or Unicode names. Flex rows align values to the right without collisions from string padding. Recorded USD amounts keep precision for small nonzero values. They do not use an approximation prefix. Help contains the cache hit level legend. The legend does not use a permanent footer row.
+Presentation helpers limit the dialog width to the host's medium size. They reserve space for controls before they calculate the body height. Views and scopes share one row at full width and stack otherwise; view tabs show model and subagent counts. The header puts the session title next to `Cache Stats |`. Native terminal-cell truncation shortens long or Unicode names. Flex rows align values to the right without collisions from string padding. Recorded USD amounts keep precision for small nonzero values. They do not use an approximation prefix. Help contains the cache hit level legend. The legend does not use a permanent footer row.
 
 ## Reports and clipboard
 

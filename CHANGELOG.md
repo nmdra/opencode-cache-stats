@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Single-row view and scope navigation on full-width dialogs, with view counts and **1**–**4** quick keys.
+- Remembered view and scope preferences across dialog openings and TUI restarts.
+- Richer Summary metrics: requests with cache reads, cache writes, and savings pricing coverage.
+- Ranked model and subagent cards with cached-request ratios, token share, and compact metadata.
+- Contextual empty states with scope and refresh actions, a live refresh spinner, and a wider footer key summary.
+- A mini cache hit bar and request/token totals in the sidebar indicator.
+
+### Changed
+
+- Expanded the Usage view with cache-write and total-token averages and clearer compaction details.
+- Help now documents scopes, reading the numbers, hit levels, and report behavior.
+- Updated the dialog header to `Cache Stats` and documented the new navigation behavior.
+
 ## [2.1.0] - 2026-12-16
 
 ### Added

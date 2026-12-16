@@ -2,9 +2,10 @@
 import { usePlugin } from "@opencode/plugin/tui";
 import type { RGBA, ScrollBoxRenderable } from "@opentui/core";
 import { type JSX, useTerminalDimensions } from "@opentui/solid";
-import { createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { type Collected, type Scope, type ScopeStats, type Sub, selectScope } from "./collect.ts";
 import type { LiveState, LiveStats } from "./live.ts";
+import type { View } from "./options.ts";
 import {
   DEFAULT_THRESHOLDS,
   dialogLayout,
@@ -30,12 +31,16 @@ type Theme = Record<"text" | "muted" | "border" | "accent" | "number" | "success
 const SCOPES = ["all", "main", "subagents"] as const;
 const VIEW_LABELS = { summary: "Summary", models: "Models", usage: "Usage", agents: "Agents" };
 const SHORT_LABELS = { summary: "Sum", models: "Mod", usage: "Use", agents: "Agt" };
+const SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
 function shortModel(model: string): string {
   return sanitize(model.slice(model.indexOf("/") + 1));
 }
 function share(part: number, total: number): string {
   return total > 0 ? `${((100 * part) / total).toFixed(1)}%` : "—";
+}
+function countLabel(value: number): string {
+  return value > 99 ? "99+" : String(value);
 }
 
 function Metric(props: {
@@ -115,6 +120,68 @@ function Empty(props: { theme: Theme; title: string; message: string; action?: (
   );
 }
 
+function ViewTabs(props: {
+  theme: Theme;
+  compact: boolean;
+  active: StatsView;
+  modelCount: number;
+  agentCount: number;
+  change: (view: View) => void;
+}) {
+  const label = (tab: View) => {
+    const base = props.compact ? SHORT_LABELS[tab] : VIEW_LABELS[tab];
+    const count = tab === "models" ? props.modelCount : tab === "agents" ? props.agentCount : 0;
+    const suffix = count > 0 ? ` ${countLabel(count)}` : "";
+    return `${props.active === tab ? `[${base}]` : base}${suffix}`;
+  };
+  return (
+    <box flexDirection="row" gap={1} flexShrink={0}>
+      {VIEWS.map((tab) => (
+        <text
+          fg={props.active === tab ? props.theme.accent : props.theme.muted}
+          flexShrink={0}
+          onMouseUp={() => props.change(tab)}
+          wrapMode="none"
+        >
+          {label(tab)}
+        </text>
+      ))}
+    </box>
+  );
+}
+
+function ScopeChips(props: {
+  theme: Theme;
+  compact: boolean;
+  active: Scope;
+  showLabel: boolean;
+  change: (scope: Scope) => void;
+}) {
+  const label = (value: Scope) => {
+    const base = value === "subagents" ? (props.compact ? "Subs" : "Subagents") : value === "main" ? "Main" : "All";
+    return props.active === value ? `[${base}]` : base;
+  };
+  return (
+    <box flexDirection="row" gap={1} flexShrink={0}>
+      <Show when={props.showLabel}>
+        <text fg={props.theme.muted} flexShrink={0}>
+          Scope
+        </text>
+      </Show>
+      {SCOPES.map((value) => (
+        <text
+          fg={props.active === value ? props.theme.accent : props.theme.muted}
+          flexShrink={0}
+          onMouseUp={() => props.change(value)}
+          wrapMode="none"
+        >
+          {label(value)}
+        </text>
+      ))}
+    </box>
+  );
+}
+
 function RecentTrend(props: { theme: Theme; samples: RequestSample[]; width: number; thresholds: HitThresholds }) {
   const recent = createMemo(() => recentWindow(props.samples, props.width));
   return (
@@ -147,9 +214,17 @@ function Summary(props: {
   scope: Scope;
   pricing: PricingIndex;
   thresholds: HitThresholds;
+  refresh: () => void;
+  showAll?: () => void;
 }) {
   const acc = () => props.stats.acc;
   const savings = createMemo(() => estimateSavings(props.stats.perModel, props.pricing));
+  const coverage = createMemo(() => {
+    const value = savings();
+    if (!value || value.pricedModels >= value.totalModels) return undefined;
+    return `Savings priced for ${value.pricedModels} of ${value.totalModels} models`;
+  });
+  const compactionSteps = () => `${props.stats.compaction.count} step${props.stats.compaction.count === 1 ? "" : "s"}`;
   return (
     <Show
       when={acc().reqs > 0}
@@ -164,6 +239,8 @@ function Summary(props: {
                 ? "Streaming or failed steps may not report tokens yet."
                 : "Run a request; this view will update automatically."
           }
+          action={props.showAll ?? props.refresh}
+          actionLabel={props.showAll ? "Show All scope →" : "Refresh now (r)"}
         />
       }
     >
@@ -177,6 +254,7 @@ function Summary(props: {
             minWidth={0}
           >
             <Metric theme={props.theme} label="Requests" value={String(acc().reqs)} />
+            <Metric theme={props.theme} label="Requests cached" value={`${acc().reqsWithCacheRead}/${acc().reqs}`} />
             <Metric theme={props.theme} label="Models" value={String(props.stats.perModel.size)} />
             <Metric theme={props.theme} label="Subagents" value={String(props.stats.subagents)} />
           </box>
@@ -198,6 +276,12 @@ function Summary(props: {
               value={formatNumber(acc().cacheRead)}
               color={props.theme.info}
             />
+            <Metric
+              theme={props.theme}
+              label="Cache write"
+              value={formatNumber(acc().cacheWrite)}
+              color={props.theme.warning}
+            />
             <Metric theme={props.theme} label="Cost" value={formatCost(acc().cost)} />
             <Show when={savings()}>
               <Metric
@@ -209,6 +293,9 @@ function Summary(props: {
             </Show>
           </box>
         </box>
+        <Show when={coverage()}>
+          <text fg={props.theme.muted}>{coverage()}</text>
+        </Show>
         <RecentTrend
           theme={props.theme}
           samples={props.stats.recent}
@@ -217,7 +304,11 @@ function Summary(props: {
         />
         <Show when={props.stats.compaction.count > 0}>
           <box marginTop={1}>
-            <Metric theme={props.theme} label="Compaction (separate)" value={formatCost(props.stats.compaction.cost)} />
+            <Metric
+              theme={props.theme}
+              label={`Compaction · ${compactionSteps()} (separate)`}
+              value={formatCost(props.stats.compaction.cost)}
+            />
           </box>
         </Show>
       </box>
@@ -255,64 +346,89 @@ function TokenRows(props: { theme: Theme; acc: Acc }) {
   );
 }
 
-function Usage(props: { theme: Theme; stats: ScopeStats; pricing: PricingIndex }) {
+function Usage(props: {
+  theme: Theme;
+  stats: ScopeStats;
+  pricing: PricingIndex;
+  refresh: () => void;
+  showAll?: () => void;
+}) {
   const acc = () => props.stats.acc;
   const compaction = () => props.stats.compaction;
   const savings = createMemo(() => estimateSavings(props.stats.perModel, props.pricing));
+  const pricingDetail = () => {
+    const value = savings();
+    return value ? `· USD · ${value.pricedModels}/${value.totalModels} priced` : "· USD";
+  };
   return (
-    <box flexDirection="column" gap={0}>
-      <Metric
-        theme={props.theme}
-        label="Assistant tokens"
-        value="Count"
-        suffix="Share"
-        labelColor={props.theme.accent}
-        color={props.theme.muted}
-      />
-      <TokenRows theme={props.theme} acc={acc()} />
-      <Section theme={props.theme} title="Requests">
+    <Show
+      when={acc().reqs > 0}
+      fallback={
+        <Empty
+          theme={props.theme}
+          title="No recorded usage in this scope"
+          message="Usage appears after an assistant step records tokens. Choose another scope or refresh."
+          action={props.showAll ?? props.refresh}
+          actionLabel={props.showAll ? "Show All scope →" : "Refresh now (r)"}
+        />
+      }
+    >
+      <box flexDirection="column" gap={0}>
         <Metric
           theme={props.theme}
-          label="Requests with cache reads"
-          value={`${acc().reqsWithCacheRead}/${acc().reqs}`}
-          suffix={share(acc().reqsWithCacheRead, acc().reqs)}
+          label="Assistant tokens"
+          value="Count"
+          suffix="Share"
+          labelColor={props.theme.accent}
+          color={props.theme.muted}
         />
-        <Metric
-          theme={props.theme}
-          label="Requests without cache reads"
-          value={String(acc().reqs - acc().reqsWithCacheRead)}
-        />
-      </Section>
-      <Show when={acc().reqs > 0}>
-        <Section theme={props.theme} title="Average / request">
-          <Metric theme={props.theme} label="Fresh input" value={formatNumber(acc().input / acc().reqs)} />
-          <Metric theme={props.theme} label="Cache read" value={formatNumber(acc().cacheRead / acc().reqs)} />
-          <Metric theme={props.theme} label="Output" value={formatNumber(acc().output / acc().reqs)} />
-          <Metric theme={props.theme} label="Cost" value={formatCost(acc().cost / acc().reqs)} />
-        </Section>
-      </Show>
-      <Section theme={props.theme} title="Recorded cost" detail="· USD">
-        <Metric theme={props.theme} label="Assistant" value={formatCost(acc().cost)} />
-        <Show when={compaction().count > 0}>
-          <Metric theme={props.theme} label="Compaction" value={formatCost(compaction().cost)} />
-          <Metric theme={props.theme} label="Combined" value={formatCost(acc().cost + compaction().cost)} />
-        </Show>
-        <Show when={savings()}>
+        <TokenRows theme={props.theme} acc={acc()} />
+        <Section theme={props.theme} title="Requests">
           <Metric
             theme={props.theme}
-            label="Est. cache savings"
-            value={formatSignedCost(savings()!.usd)}
-            color={savings()!.usd >= 0 ? props.theme.success : props.theme.warning}
+            label="Requests with cache reads"
+            value={`${acc().reqsWithCacheRead}/${acc().reqs}`}
+            suffix={share(acc().reqsWithCacheRead, acc().reqs)}
           />
-        </Show>
-      </Section>
-      <Show when={compaction().count > 0}>
-        <Section theme={props.theme} title="Compaction" detail={`· ${compaction().reqs} recorded steps`}>
-          <Metric theme={props.theme} label="Token type" value="Count" suffix="Share" color={props.theme.muted} />
-          <TokenRows theme={props.theme} acc={compaction()} />
+          <Metric
+            theme={props.theme}
+            label="Requests without cache reads"
+            value={String(acc().reqs - acc().reqsWithCacheRead)}
+          />
         </Section>
-      </Show>
-    </box>
+        <Show when={acc().reqs > 0}>
+          <Section theme={props.theme} title="Average / request">
+            <Metric theme={props.theme} label="Fresh input" value={formatNumber(acc().input / acc().reqs)} />
+            <Metric theme={props.theme} label="Cache read" value={formatNumber(acc().cacheRead / acc().reqs)} />
+            <Metric theme={props.theme} label="Cache write" value={formatNumber(acc().cacheWrite / acc().reqs)} />
+            <Metric theme={props.theme} label="Output" value={formatNumber(acc().output / acc().reqs)} />
+            <Metric theme={props.theme} label="Total tokens" value={formatNumber(tokenTotal(acc()) / acc().reqs)} />
+            <Metric theme={props.theme} label="Cost" value={formatCost(acc().cost / acc().reqs)} />
+          </Section>
+        </Show>
+        <Section theme={props.theme} title="Recorded cost" detail={pricingDetail()}>
+          <Metric theme={props.theme} label="Assistant" value={formatCost(acc().cost)} />
+          <Show when={compaction().count > 0}>
+            <Metric theme={props.theme} label="Compaction" value={formatCost(compaction().cost)} />
+            <Metric theme={props.theme} label="Combined" value={formatCost(acc().cost + compaction().cost)} />
+          </Show>
+          <Show when={savings()}>
+            <Metric
+              theme={props.theme}
+              label="Est. cache savings"
+              value={formatSignedCost(savings()!.usd)}
+              color={savings()!.usd >= 0 ? props.theme.success : props.theme.warning}
+            />
+          </Show>
+        </Section>
+        <Show when={compaction().count > 0}>
+          <Section theme={props.theme} title="Compaction" detail={`· ${compaction().reqs} recorded steps`}>
+            <Metric theme={props.theme} label="Token type" value="Count" suffix="Share" color={props.theme.muted} />
+            <TokenRows theme={props.theme} acc={compaction()} />
+          </Section>
+        </Show>
+      </box>
+    </Show>
   );
 }
 
@@ -320,9 +436,19 @@ function Models(props: {
   theme: Theme;
   models: [string, Acc][];
   width: number;
+  scope: Scope;
   pricing: PricingIndex;
   thresholds: HitThresholds;
+  showAll?: () => void;
 }) {
+  const totalTokens = () => props.models.reduce((sum, [, acc]) => sum + tokenTotal(acc), 0);
+  const priced = () => props.models.filter(([model]) => props.pricing.has(model)).length;
+  const pricingNote = () => {
+    if (props.models.length === 0) return "";
+    if (priced() === props.models.length) return "all models priced";
+    if (priced() === 0) return "no model pricing";
+    return `${priced()}/${props.models.length} models priced`;
+  };
   return (
     <Show
       when={props.models.length > 0}
@@ -330,16 +456,27 @@ function Models(props: {
         <Empty
           theme={props.theme}
           title="No models with recorded usage"
-          message="Choose another scope or wait for an assistant step to finish."
+          message={
+            props.scope === "main"
+              ? "Main may be idle while subagents used models. Choose All or Subagents."
+              : "Choose another scope or wait for an assistant step to finish."
+          }
+          action={props.showAll}
+          actionLabel="Show All scope →"
         />
       }
     >
       <box flexDirection="column" gap={1}>
-        {props.models.map(([model, acc]) => {
+        <text fg={props.theme.muted}>Ranked by cache hit · {pricingNote()}</text>
+        {props.models.map(([model, acc], index) => {
           const savings = estimateModelSavings(acc, props.pricing.get(model));
+          const sharePct = totalTokens() > 0 ? (100 * tokenTotal(acc)) / totalTokens() : 0;
           return (
             <box flexDirection="column" gap={0}>
               <box flexDirection="row" gap={1}>
+                <text fg={props.theme.muted} width={3} flexShrink={0}>
+                  {`${index + 1}.`}
+                </text>
                 <text fg={props.theme.text} flexGrow={1} flexShrink={1} minWidth={0} wrapMode="none" truncate>
                   <b>{shortModel(model)}</b>
                 </text>
@@ -352,18 +489,23 @@ function Models(props: {
                   </text>
                 </Show>
               </box>
-              <Metric theme={props.theme} label={sanitize(model.split("/")[0])} value={formatCost(acc.cost)} />
-              <Show when={savings !== undefined}>
+              <box flexDirection="column" paddingLeft={3}>
                 <Metric
                   theme={props.theme}
-                  label="Est. savings"
-                  value={formatSignedCost(savings!)}
-                  color={savings! >= 0 ? props.theme.success : props.theme.warning}
+                  label={`${sanitize(model.split("/")[0])} · ${acc.reqsWithCacheRead}/${acc.reqs} cached`}
+                  value={formatCost(acc.cost)}
                 />
-              </Show>
-              <text fg={props.theme.muted}>
-                {acc.reqs} requests · {formatNumber(tokenTotal(acc))} tokens
-              </text>
+                <box flexDirection="row" gap={1}>
+                  <text fg={props.theme.muted} flexGrow={1} minWidth={0} wrapMode="none" truncate>
+                    {formatNumber(tokenTotal(acc))} tok · {sharePct.toFixed(1)}% of scope
+                  </text>
+                  <Show when={savings !== undefined}>
+                    <text fg={savings! >= 0 ? props.theme.success : props.theme.warning} flexShrink={0} wrapMode="none">
+                      est. {formatSignedCost(savings!)}
+                    </text>
+                  </Show>
+                </box>
+              </box>
             </box>
           );
         })}
@@ -372,7 +514,14 @@ function Models(props: {
   );
 }
 
-function Agents(props: { theme: Theme; subs: Sub[]; scope: Scope; showAll: () => void; thresholds: HitThresholds }) {
+function Agents(props: {
+  theme: Theme;
+  subs: Sub[];
+  scope: Scope;
+  width: number;
+  showAll: () => void;
+  thresholds: HitThresholds;
+}) {
   return (
     <Show
       when={props.subs.length > 0}
@@ -392,27 +541,34 @@ function Agents(props: { theme: Theme; subs: Sub[]; scope: Scope; showAll: () =>
     >
       <box flexDirection="column" gap={1}>
         <text fg={props.theme.muted}>Subtree totals; nested rows overlap.</text>
-        {props.subs.map((sub) => (
+        {props.subs.map((sub, index) => (
           <box flexDirection="column" gap={0}>
             <box flexDirection="row" gap={1}>
+              <text fg={props.theme.muted} width={3} flexShrink={0}>
+                {`${index + 1}.`}
+              </text>
               <text fg={props.theme.text} flexGrow={1} minWidth={0} flexShrink={1} wrapMode="none" truncate>
                 <b>{sub.name}</b>
               </text>
               <text fg={props.theme[hitLevel(sub.hit, props.thresholds).color]} flexShrink={0}>
                 <b>{formatHit(sub.hit)}</b>
               </text>
+              <Show when={props.width >= 42}>
+                <text flexShrink={0}>
+                  <HitBar theme={props.theme} hit={sub.hit} width={8} />
+                </text>
+              </Show>
             </box>
-            <Metric
-              theme={props.theme}
-              label={sub.model ? shortModel(sub.model) : "No model usage"}
-              value={formatCost(sub.cost)}
-            />
-            <text fg={props.theme.muted}>
-              {sub.reqsWithCacheRead}/{sub.reqs} requests cached · {formatNumber(sub.tokens)} tokens
-            </text>
-            <text fg={props.theme.muted} wrapMode="none" truncate>
-              {sub.id}
-            </text>
+            <box flexDirection="column" paddingLeft={3}>
+              <Metric
+                theme={props.theme}
+                label={sub.model ? shortModel(sub.model) : "No model usage"}
+                value={formatCost(sub.cost)}
+              />
+              <text fg={props.theme.muted} wrapMode="none" truncate>
+                {sub.reqsWithCacheRead}/{sub.reqs} cached · {formatNumber(sub.tokens)} tok · {sub.id}
+              </text>
+            </box>
           </box>
         ))}
       </box>
@@ -429,6 +585,7 @@ function Help(props: { theme: Theme; back: () => void; thresholds: HitThresholds
       {(
         [
           ["Next / previous view", "Tab / Shift+Tab"],
+          ["Jump to view", "1 – 4"],
           ["Views also support", "← / →"],
           ["Cycle scope", "f"],
           ["Refresh", "r"],
@@ -441,11 +598,18 @@ function Help(props: { theme: Theme; back: () => void; thresholds: HitThresholds
       ).map(([label, value]) => (
         <Metric theme={props.theme} label={label} value={value} />
       ))}
+      <Section theme={props.theme} title="Scopes">
+        <text fg={props.theme.muted}>All: this session plus every subagent.</text>
+        <text fg={props.theme.muted}>Main: this session only.</text>
+        <text fg={props.theme.muted}>Subagents: descendants only, excluding this session.</text>
+      </Section>
       <Section theme={props.theme} title="Reading the numbers">
         <text fg={props.theme.muted}>Hit = cache read / (fresh input + cache read).</text>
         <text fg={props.theme.muted}>Bar: green = cache hit; red = cache miss.</text>
+        <text fg={props.theme.muted}>Trend: taller glyph = higher hit; · means n/a.</text>
         <text fg={props.theme.muted}>Requests count recorded steps, not retries.</text>
         <text fg={props.theme.muted}>Recorded cost is provider usage; estimated savings use current model prices.</text>
+        <text fg={props.theme.muted}>Savings exclude unpriced models and can be negative.</text>
         <text fg={props.theme.muted}>Missing usage is excluded, not counted as zero.</text>
         <text fg={props.theme.muted}>Compaction is separate; other auxiliary calls excluded.</text>
       </Section>
@@ -478,7 +642,14 @@ function Help(props: { theme: Theme; back: () => void; thresholds: HitThresholds
   );
 }
 
-export function CacheStatsView(props: { stats: Collected; live: LiveStats; thresholds?: HitThresholds }) {
+export function CacheStatsView(props: {
+  stats: Collected;
+  live: LiveStats;
+  thresholds?: HitThresholds;
+  initialView?: View;
+  initialScope?: Scope;
+  onPreferenceChange?: (next: { view: View; scope: Scope }) => void;
+}) {
   const thresholds = () => props.thresholds ?? DEFAULT_THRESHOLDS;
   const context = usePlugin();
   const dimensions = useTerminalDimensions();
@@ -486,10 +657,10 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
   const [state, setState] = createSignal<LiveState>({ stats: props.stats, loading: false, stale: false });
   const stop = props.live.watch(props.stats.sessionID, (next) => setState(next), props.stats);
   onCleanup(stop);
-  const [scope, setScope] = createSignal<Scope>("all");
-  const [view, setView] = createSignal<StatsView>("summary");
+  const [scope, setScope] = createSignal<Scope>(props.initialScope ?? "all");
+  const [view, setView] = createSignal<StatsView>(props.initialView ?? "summary");
   const [scrollInfo, setScrollInfo] = createSignal("");
-  let previousView: StatsView = "summary";
+  let previousView: View = props.initialView ?? "summary";
   const snapshot = () => state().stats ?? props.stats;
   const selected = createMemo(() => selectScope(snapshot(), scope()));
   const acc = () => selected().acc;
@@ -507,6 +678,16 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
     [...selected().perModel].sort((a, b) => hitPct(b[1]) - hitPct(a[1]) || b[1].reqs - a[1].reqs),
   );
   const subs = createMemo(() => [...selected().subs].sort((a, b) => b.hit - a.hit || b.reqs - a.reqs));
+  const [frame, setFrame] = createSignal(0);
+  createEffect(() => {
+    if (!state().loading) return;
+    const timer = setInterval(() => setFrame((value) => (value + 1) % SPINNER.length), 120);
+    onCleanup(() => clearInterval(timer));
+  });
+  const spinner = () => SPINNER.charAt(frame() % SPINNER.length);
+  const refresh = () => {
+    void props.live.refresh(snapshot().sessionID);
+  };
   const theme: Theme = {
     get text() {
       return context.theme.text.base;
@@ -549,20 +730,29 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
     syncScroll();
   };
   const changeScope = (next: Scope) => {
+    if (next === scope()) return;
     setScope(next);
     resetScroll();
+    props.onPreferenceChange?.({
+      view: view() === "help" ? previousView : (view() as View),
+      scope: next,
+    });
   };
   const changeView = (next: StatsView) => {
     setView(next);
     resetScroll();
+    if (next !== "help") props.onPreferenceChange?.({ view: next, scope: scope() });
   };
   const toggleHelp = () => {
     if (view() === "help") changeView(previousView);
     else {
-      previousView = view();
+      previousView = view() as View;
       changeView("help");
     }
   };
+  const allScopeForUsage = () => (scope() !== "all" && snapshot().acc.reqs > 0 ? () => changeScope("all") : undefined);
+  const allScopeForModels = () =>
+    scope() !== "all" && snapshot().perModel.size > 0 ? () => changeScope("all") : undefined;
   const moveScroll = (delta: number) => {
     scroll?.scrollBy(delta);
     syncScroll();
@@ -578,6 +768,12 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
         bind: "f",
         run: () => changeScope(SCOPES[(SCOPES.indexOf(scope()) + 1) % SCOPES.length]),
       },
+      ...VIEWS.map((tab, index) => ({
+        id: `cache-stats.view-${tab}`,
+        title: `Show ${VIEW_LABELS[tab]} view`,
+        bind: String(index + 1),
+        run: () => changeView(tab),
+      })),
       {
         id: "cache-stats.view-next",
         title: "Next cache stats view",
@@ -595,7 +791,7 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
         id: "cache-stats.refresh",
         title: "Refresh cache stats",
         bind: "r",
-        run: () => props.live.refresh(snapshot().sessionID),
+        run: refresh,
       },
       {
         id: "cache-stats.copy-markdown",
@@ -630,11 +826,18 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
   }));
 
   const status = () => {
-    if (state().loading) return state().stale ? "Retrying…" : "Refreshing…";
+    if (state().loading) return `${spinner()} ${state().stale ? "Retrying…" : "Refreshing…"}`;
     if (state().stale) return "Stale · r to retry";
     const time = new Date(snapshot().updatedAt).toLocaleTimeString("en-GB", { hour12: false });
     return `Live ${time}`;
   };
+  const statusColor = () => (state().loading ? theme.info : state().stale ? theme.warning : theme.muted);
+  const footer = () =>
+    view() === "help"
+      ? "1–4 jump · h back · esc close"
+      : layout().compact
+        ? "1–4 · f scope · r · m/j"
+        : "Tab / 1–4 view · f scope · r refresh · m/j copy";
 
   return (
     <Show
@@ -644,7 +847,9 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
           <text fg={theme.accent}>
             <b>Cache stats</b>
           </text>
-          <text fg={theme.muted}>Resize terminal to at least 28 × 12.</text>
+          <text fg={theme.muted}>
+            Resize to at least 28 × 12 (now {dimensions().width} × {dimensions().height}).
+          </text>
           <text fg={theme.muted}>Esc to close</text>
         </box>
       }
@@ -652,7 +857,7 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
       <box flexDirection="column" width="100%" paddingLeft={1} paddingRight={1} paddingBottom={1} gap={0}>
         <box flexDirection="row" gap={1}>
           <text fg={theme.accent} flexShrink={0}>
-            <b>Cache Stat</b>
+            <b>Cache Stats</b>
           </text>
           <text fg={theme.muted} flexShrink={0}>
             |
@@ -667,45 +872,41 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
             esc
           </text>
         </box>
-        <box flexDirection="row" gap={1}>
-          <text fg={theme.muted} flexShrink={0}>
-            Scope
-          </text>
-          {SCOPES.map((value) => (
-            <text
-              fg={scope() === value ? theme.accent : theme.muted}
-              flexShrink={0}
-              onMouseUp={() => changeScope(value)}
-              wrapMode="none"
-            >
-              {scope() === value
-                ? `[${value === "subagents" && layout().compact ? "Subs" : value === "subagents" ? "Subagents" : value === "main" ? "Main" : "All"}]`
-                : value === "subagents" && layout().compact
-                  ? "Subs"
-                  : value === "subagents"
-                    ? "Subagents"
-                    : value === "main"
-                      ? "Main"
-                      : "All"}
-            </text>
-          ))}
-        </box>
-        <box flexDirection="row" gap={1}>
-          {VIEWS.map((value) => (
-            <text
-              fg={view() === value ? theme.text : theme.muted}
-              flexShrink={0}
-              onMouseUp={() => changeView(value)}
-              wrapMode="none"
-            >
-              {view() === value
-                ? `[${layout().compact ? SHORT_LABELS[value] : VIEW_LABELS[value]}]`
-                : layout().compact
-                  ? SHORT_LABELS[value]
-                  : VIEW_LABELS[value]}
-            </text>
-          ))}
-        </box>
+        <Show
+          when={layout().singleNav}
+          fallback={
+            <>
+              <ViewTabs
+                theme={theme}
+                compact={layout().compact}
+                active={view()}
+                modelCount={selected().perModel.size}
+                agentCount={selected().subs.length}
+                change={changeView}
+              />
+              <ScopeChips theme={theme} compact={layout().compact} active={scope()} showLabel change={changeScope} />
+            </>
+          }
+        >
+          <box flexDirection="row" gap={1}>
+            <ViewTabs
+              theme={theme}
+              compact={layout().compact}
+              active={view()}
+              modelCount={selected().perModel.size}
+              agentCount={selected().subs.length}
+              change={changeView}
+            />
+            <box flexGrow={1} />
+            <ScopeChips
+              theme={theme}
+              compact={layout().compact}
+              active={scope()}
+              showLabel={false}
+              change={changeScope}
+            />
+          </box>
+        </Show>
         <box flexDirection="row" gap={1}>
           <text fg={theme[hitLevel(hit(), thresholds()).color]} flexShrink={0}>
             <b>
@@ -751,6 +952,8 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
                   twoColumns={layout().twoColumns}
                   pricing={snapshot().pricing}
                   thresholds={thresholds()}
+                  refresh={refresh}
+                  showAll={allScopeForUsage()}
                 />
               </Match>
               <Match when={view() === "models"}>
@@ -758,18 +961,27 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
                   theme={theme}
                   models={models()}
                   width={layout().bodyWidth}
+                  scope={scope()}
                   pricing={snapshot().pricing}
                   thresholds={thresholds()}
+                  showAll={allScopeForModels()}
                 />
               </Match>
               <Match when={view() === "usage"}>
-                <Usage theme={theme} stats={selected()} pricing={snapshot().pricing} />
+                <Usage
+                  theme={theme}
+                  stats={selected()}
+                  pricing={snapshot().pricing}
+                  refresh={refresh}
+                  showAll={allScopeForUsage()}
+                />
               </Match>
               <Match when={view() === "agents"}>
                 <Agents
                   theme={theme}
                   subs={subs()}
                   scope={scope()}
+                  width={layout().bodyWidth}
                   showAll={() => changeScope("all")}
                   thresholds={thresholds()}
                 />
@@ -782,15 +994,13 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
         </scrollbox>
         <box flexDirection="row" gap={1}>
           <text
-            fg={state().stale ? theme.warning : theme.muted}
+            fg={statusColor()}
             flexGrow={1}
             flexShrink={1}
             minWidth={0}
             wrapMode="none"
             truncate
-            onMouseUp={() => {
-              void props.live.refresh(snapshot().sessionID);
-            }}
+            onMouseUp={refresh}
           >
             {status()}
           </text>
@@ -801,7 +1011,7 @@ export function CacheStatsView(props: { stats: Collected; live: LiveStats; thres
           </Show>
         </box>
         <text fg={theme.muted} wrapMode="none" truncate>
-          {layout().compact ? "Tab view · f scope · ↑↓" : "Tab view · f scope · r refresh · m/j copy"}
+          {footer()}
         </text>
       </box>
     </Show>
