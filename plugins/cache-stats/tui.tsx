@@ -2,19 +2,28 @@
 import { Plugin } from "@opencode/plugin/tui";
 import { createEffect } from "solid-js";
 import { setupCacheStats } from "./controller.ts";
-import { CacheStatsView } from "./view.tsx";
 import { createLiveStats } from "./live.ts";
+import { parseOptions } from "./options.ts";
 import { CacheStatsSidebar } from "./sidebar.tsx";
+import { CacheStatsView } from "./view.tsx";
 
 export default Plugin.define({
   id: "nmdra.cache-stats",
   setup(context) {
-    const live = createLiveStats(context.client, context.data);
-    const controller = setupCacheStats(context, (stats) => <CacheStatsView stats={stats} live={live} />);
-    if (context.options.sidebar !== false) {
+    const options = parseOptions(context.options);
+    const live = createLiveStats(context.client, context.data, {
+      debounceMs: options.debounceMs,
+      pollMs: options.pollMs,
+    });
+    const controller = setupCacheStats(context, (stats) => (
+      <CacheStatsView stats={stats} live={live} thresholds={options.thresholds} />
+    ));
+    if (options.sidebar) {
       context.ui.slot({
         append: "sidebar.content",
-        render: (input) => <CacheStatsSidebar sessionID={input.sessionID} live={live} />,
+        render: (input) => (
+          <CacheStatsSidebar sessionID={input.sessionID} live={live} thresholds={options.thresholds} />
+        ),
       });
     }
     let previousSession: string | undefined;
@@ -24,6 +33,9 @@ export default Plugin.define({
       if (previousSession !== sessionID) controller.cancel();
       previousSession = sessionID;
     });
-    return () => { controller.dispose(); live.dispose(); };
+    return () => {
+      controller.dispose();
+      live.dispose();
+    };
   },
 });

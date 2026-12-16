@@ -1,10 +1,10 @@
 import { hitPct, mergeAcc, newAcc, RECENT_LIMIT, type RequestSample } from "./stats.ts";
 
 export const VIEWS = ["summary", "models", "usage", "agents"] as const;
-export type StatsView = typeof VIEWS[number] | "help";
+export type StatsView = (typeof VIEWS)[number] | "help";
 
 export function nextView(view: StatsView, direction = 1): StatsView {
-  const index = VIEWS.findIndex((item) => item === view);
+  const index = (VIEWS as readonly StatsView[]).indexOf(view);
   if (index < 0) return direction < 0 ? VIEWS[VIEWS.length - 1] : VIEWS[0];
   return VIEWS[(index + direction + VIEWS.length) % VIEWS.length];
 }
@@ -39,15 +39,28 @@ export function formatCost(value: number): string {
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+export function formatSignedCost(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  return value < 0 ? `-${formatCost(-value)}` : formatCost(value);
+}
+
 export function formatHit(value: number): string {
   return value < 0 ? "n/a" : `${value.toFixed(1)}%`;
 }
 
-export function hitLevel(hit: number) {
+export type HitThresholds = {
+  excellent: number;
+  good: number;
+  fair: number;
+};
+
+export const DEFAULT_THRESHOLDS: HitThresholds = Object.freeze({ excellent: 90, good: 70, fair: 40 });
+
+export function hitLevel(hit: number, thresholds: HitThresholds = DEFAULT_THRESHOLDS) {
   if (hit < 0) return { color: "muted", word: "No rate" } as const;
-  if (hit >= 90) return { color: "success", word: "Excellent" } as const;
-  if (hit >= 70) return { color: "info", word: "Good" } as const;
-  if (hit >= 40) return { color: "warning", word: "Fair" } as const;
+  if (hit >= thresholds.excellent) return { color: "success", word: "Excellent" } as const;
+  if (hit >= thresholds.good) return { color: "info", word: "Good" } as const;
+  if (hit >= thresholds.fair) return { color: "warning", word: "Fair" } as const;
   return { color: "error", word: "Poor" } as const;
 }
 
@@ -60,7 +73,7 @@ export function progressBar(hit: number, width = 12) {
   // Eighth-cell precision keeps small misses visible without coloring an entire
   // cell red. The partial green glyph is rendered on a red miss background.
   const maximum = size * 8;
-  let units = Math.round(rate * maximum / 100);
+  let units = Math.round((rate * maximum) / 100);
   if (rate > 0 && rate < 100 && maximum > 0) units = Math.max(1, Math.min(maximum - 1, units));
   const full = Math.floor(units / 8);
   const fraction = units % 8;
@@ -82,7 +95,7 @@ export function recentWindow(samples: readonly RequestSample[], width: number) {
 }
 
 export function trendGlyph(hit: number): string {
-  return hit < 0 ? "·" : "▁▂▃▄▅▆▇█"[Math.min(7, Math.max(0, Math.floor(hit * 8 / 100)))];
+  return hit < 0 ? "·" : "▁▂▃▄▅▆▇█"[Math.min(7, Math.max(0, Math.floor((hit * 8) / 100)))];
 }
 
 export function scrollLabel(top: number, height: number, total: number): string {

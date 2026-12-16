@@ -17,7 +17,8 @@ test("normalizes V2 usage and excludes cache writes from the hit denominator", (
 test("groups by provider/model, combines variants, and deduplicates messages", () => {
   const first = assistant("msg_one");
   const { acc, perModel } = summarize([
-    first, first,
+    first,
+    first,
     assistant("msg_two", { model: { providerID: "acme", id: "model-a", variant: "high" } }),
     assistant("msg_three", { model: { providerID: "other", id: "model-a" } }),
   ]);
@@ -30,8 +31,16 @@ test("groups by provider/model, combines variants, and deduplicates messages", (
 test("ignores non-assistant usage including compaction", () => {
   const messages: SessionMessageInfo[] = [
     { id: "msg_user", type: "user", text: "hello", time: { created: 1 } },
-    { id: "msg_compact", type: "compaction", status: "completed", reason: "manual",
-      summary: "summary", time: { created: 2 }, tokens: tokens(), cost: 10 },
+    {
+      id: "msg_compact",
+      type: "compaction",
+      status: "completed",
+      reason: "manual",
+      summary: "summary",
+      time: { created: 2 },
+      tokens: tokens(),
+      cost: 10,
+    },
   ];
   assert.deepEqual(summarize(messages).acc, newAcc());
 });
@@ -51,10 +60,12 @@ test("counts recorded steps, not retry attempts or incomplete assistant messages
 
 test("handles misses, zero usage, and invalid numeric values", () => {
   assert.equal(hitPct(newAcc()), -1);
-  const { acc } = summarize([assistant("msg_miss", {
-    tokens: tokens({ input: 10, output: -1, reasoning: NaN, cache: { read: 0, write: Infinity } }),
-    cost: -2,
-  })]);
+  const { acc } = summarize([
+    assistant("msg_miss", {
+      tokens: tokens({ input: 10, output: -1, reasoning: NaN, cache: { read: 0, write: Infinity } }),
+      cost: -2,
+    }),
+  ]);
   assert.equal(hitPct(acc), 0);
   assert.equal(acc.reqsWithCacheRead, 0);
   assert.equal(tokenTotal(acc), 10);
@@ -65,10 +76,20 @@ test("handles misses, zero usage, and invalid numeric values", () => {
 
 test("separates compaction usage including recorded failures and missing usage", () => {
   const result = summarize([
-    assistant("msg_assistant"), compaction("msg_compaction"), compaction("msg_compaction"),
+    assistant("msg_assistant"),
+    compaction("msg_compaction"),
+    compaction("msg_compaction"),
     { id: "msg_running", type: "compaction", status: "running", reason: "auto", summary: "", time: { created: 4 } },
-    { id: "msg_failed", type: "compaction", status: "failed", reason: "auto", time: { created: 5 },
-      error: { type: "unknown", message: "failed" }, tokens: tokens(), cost: 0.75 },
+    {
+      id: "msg_failed",
+      type: "compaction",
+      status: "failed",
+      reason: "auto",
+      time: { created: 5 },
+      error: { type: "unknown", message: "failed" },
+      tokens: tokens(),
+      cost: 0.75,
+    },
   ]);
   assert.equal(result.acc.reqs, 1);
   assert.equal(result.acc.cost, 0.25);
@@ -78,8 +99,24 @@ test("separates compaction usage including recorded failures and missing usage",
   assert.equal(result.recent.length, 1);
 });
 
+test("keeps usage when model metadata or token cache fields are missing", () => {
+  const malformed = {
+    ...assistant("msg_partial"),
+    model: undefined,
+    tokens: { input: 7, output: 1, reasoning: 0 },
+  } as unknown as SessionMessageInfo;
+  const result = summarize([malformed], "root");
+  assert.equal(result.acc.reqs, 1);
+  assert.equal(result.acc.input, 7);
+  assert.equal(result.acc.cacheRead, 0);
+  assert.equal(result.perModel.get("unknown/unknown")?.reqs, 1);
+  assert.equal(result.recent[0].model, "unknown/unknown");
+});
+
 test("retains the newest 25 usage-bearing requests, in chronological order", () => {
-  const messages = Array.from({ length: 30 }, (_, i) => assistant(`msg_${i}`, { time: { created: i, completed: i + 1 } }));
+  const messages = Array.from({ length: 30 }, (_, i) =>
+    assistant(`msg_${i}`, { time: { created: i, completed: i + 1 } }),
+  );
   const result = summarize([...messages.reverse(), assistant("msg_pending", { tokens: undefined })], "root");
   assert.equal(result.acc.reqs, 30);
   assert.equal(result.recent.length, 25);
@@ -94,7 +131,10 @@ test("merges recent history across sessions without mutating source totals", () 
   const total = summarize([]);
   mergeUsage(total, second);
   mergeUsage(total, first);
-  assert.deepEqual(total.recent.map((sample) => sample.sessionID), ["root", "child"]);
+  assert.deepEqual(
+    total.recent.map((sample) => sample.sessionID),
+    ["root", "child"],
+  );
   assert.equal(total.acc.reqs, 2);
   assert.equal(first.acc.reqs, 1);
   assert.equal(second.perModel.get("acme/model-a")?.reqs, 1);

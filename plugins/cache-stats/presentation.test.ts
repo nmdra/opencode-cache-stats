@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  dialogLayout, formatCost, formatHit, formatNumber, hitLevel,
-  nextView, progressBar, recentWindow, scrollLabel, trendGlyph,
+  dialogLayout,
+  formatCost,
+  formatHit,
+  formatNumber,
+  formatSignedCost,
+  hitLevel,
+  nextView,
+  progressBar,
+  recentWindow,
+  scrollLabel,
+  trendGlyph,
 } from "./presentation.ts";
 import { summarize } from "./stats.ts";
 import { assistant, tokens } from "./test-helpers.ts";
@@ -77,10 +86,12 @@ test("keeps small hit and miss fractions visible without changing total bar widt
 });
 
 test("spaces trend samples to fit the viewport and weights only visible samples", () => {
-  const messages = Array.from({ length: 30 }, (_, i) => assistant(`msg_${i}`, {
-    time: { created: i },
-    tokens: tokens({ input: 1, cache: { read: i, write: 0 } }),
-  }));
+  const messages = Array.from({ length: 30 }, (_, i) =>
+    assistant(`msg_${i}`, {
+      time: { created: i },
+      tokens: tokens({ input: 1, cache: { read: i, write: 0 } }),
+    }),
+  );
   const samples = summarize(messages).recent;
   const narrow = recentWindow(samples, 11);
   assert.equal(narrow.samples.length, 6);
@@ -111,10 +122,21 @@ test("shows accurate scroll positions only when scrolling is needed", () => {
   assert.equal(scrollLabel(0, 0, 42), "");
 });
 
-test("uses consistent hit levels", () => {
+test("uses consistent hit levels and accepts configured thresholds", () => {
   assert.equal(hitLevel(90).word, "Excellent");
   assert.equal(hitLevel(70).word, "Good");
   assert.equal(hitLevel(40).word, "Fair");
   assert.equal(hitLevel(39).word, "Poor");
   assert.equal(hitLevel(-1).word, "No rate");
+  const thresholds = { excellent: 95, good: 80, fair: 50 };
+  assert.equal(hitLevel(94, thresholds).word, "Good");
+  assert.equal(hitLevel(79, thresholds).word, "Fair");
+  assert.equal(hitLevel(49, thresholds).word, "Poor");
+});
+
+test("formats negative estimated savings without hiding the sign", () => {
+  assert.equal(formatSignedCost(0.025), "$0.0250");
+  assert.equal(formatSignedCost(-0.025), "-$0.0250");
+  assert.equal(formatSignedCost(-0.0000001), "-<$0.00001");
+  assert.equal(formatSignedCost(Number.NaN), "—");
 });
