@@ -22,7 +22,7 @@ When you change a view or scope, the body returns to the top. Live updates keep 
 
 ### Summary
 
-The header shows `Cache Stat | session title` on one line. It shortens long titles to leave space for Help and Escape. The six main metrics are requests, models, subagents, tokens, cache reads, and cost. These metrics use two compact columns when space is available. The header bar uses green for cache hits and red for cache misses. The miss percentage appears next to the bar. Partial cells show small miss fractions. If usage is unavailable, the bar uses neutral colors.
+The header shows `Cache Stat | session title` on one line. It shortens long titles to leave space for Help and Escape. The main metrics are requests, models, subagents, tokens, cache reads, recorded cost, and estimated cache savings. These metrics use two compact columns when space is available. The header bar uses green for cache hits and red for cache misses. The miss percentage appears next to the bar. Partial cells show small miss fractions. If usage is unavailable, the bar uses neutral colors. If the model catalog has no prices, the estimated savings line is omitted.
 
 **Recent 25** shows up to 25 recorded assistant requests, from oldest to newest. A taller glyph means a higher cache hit rate. A dot means `n/a`. The percentage for the displayed samples is token-weighted. It is not an average of request percentages.
 
@@ -40,6 +40,8 @@ If compaction messages exist, a separate section shows compaction counts, tokens
 
 Costs do not use an approximation marker. Small nonzero amounts keep extra precision. Amounts below the display threshold show `<$0.00001`, not zero.
 
+The **Recorded cost** section also shows **Est. cache savings** when pricing is available. The estimate compares cache reads and writes with the model's fresh-input price. It is separate from recorded provider cost, excludes unpriced models, and can be negative when cache writes cost more than the input they replace.
+
 ### Agents
 
 Each subagent card shows its name, session ID, dominant model, cache hit rate, ratio of requests with cache reads, tokens, and cost. Each row includes that subagent's descendants. Rows can overlap. Do not add all rows to calculate the overall total.
@@ -55,6 +57,8 @@ Main scope excludes subagents. Its empty Agents view explains this and includes 
 Every metric and report uses the selected scope. Requests are assistant steps with recorded tokens, not individual retry attempts. Assistant totals exclude compaction. The plugin excludes missing usage. It does not treat missing usage as zero.
 
 The status line shows the time of the last successful update or the refresh/retry state. After a failed refresh, it shows **Stale**. Steps without usage remain excluded. The dialog does not show a notice for these steps. Help and exported reports explain the accounting. Press **r** to retry. Empty scopes show guidance instead of many zero values.
+
+Live refreshes reuse cached finalized pages. The first read of a long session reads its full history; later refreshes normally read only the newest page for each message type. `pollMs` controls the reconciliation interval and `debounceMs` controls event coalescing. Both are configurable in `cli.json`; `pollMs: 0` disables polling.
 
 ## Sidebar and reports
 

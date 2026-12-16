@@ -7,8 +7,10 @@ The plugin is read-only. It uses the OpenCode client connected to the CLI. It us
 The plugin reads the session open in the terminal. It does not automatically select that session's root parent. The collector:
 
 1. Reads the session metadata with `client.session.get({ sessionID })`.
-2. Reads the complete assistant and compaction histories with `client.message.list({ sessionID, type: "assistant" })` and `type: "compaction"`. It keeps the type filter on every page.
+2. Reads assistant and compaction histories with `client.message.list({ sessionID, type: "assistant" })` and `type: "compaction"`. It keeps the type filter on every page.
 3. Reads child sessions with `client.session.list({ parentID: sessionID })`. It repeats the collection for every descendant.
+
+The first read of a session walks the complete history in ascending order. The collector caches the finalized assistant and compaction messages by ID. Later live refreshes read the newest page in descending order and stop at a page made entirely of cached, finalized messages. In-flight messages stay in the refresh window until they complete, so their usage is replaced rather than counted twice. A reconnect or committed revert clears the affected cache before the next refresh.
 
 All lists use pagination. The collector follows every `cursor.next`. Session cursors keep their original filters. The collector guards against duplicate message/session IDs and repeated cursors. It reads at most four sessions at the same time, with at most eight list requests in progress. For each session, it reads the two message types in sequence. It does not read prompt or tool-output payloads.
 
@@ -32,7 +34,7 @@ Assistant totals exclude compaction messages. The separate **Compaction** sectio
 
 The plugin uses V2's `context.data.listen()` for step completion/failure, compaction, usage, session creation/deletion/rename, committed revert, and reconnect events. Events for unrelated session trees do not start collection. Streamed text/tool deltas do not start collection. The plugin groups related event bursts for 750 ms. If events arrive during a read, the plugin queues another refresh. It does not run overlapping refreshes.
 
-The dialog and sidebar share refresh work for the same selected session. While either watches a session, a 30-second reconciliation recovers missed events. Press **r** to request an immediate refresh. If a refresh fails, the plugin keeps the last complete snapshot and clearly marks it stale. Each refresh reads the complete paginated histories. Long or wide session trees can take longer to read. A live view is not a transaction across the whole session tree.
+The dialog and sidebar share refresh work for the same selected session. While either watches a session, a 30-second reconciliation recovers missed events; the interval is configurable and can be disabled. Press **r** to request an immediate refresh. If a refresh fails, the plugin keeps the last complete snapshot and clearly marks it stale. Live refreshes reuse cached finalized pages and normally read only the newest page for each message type. Long or wide session trees can still take longer on the first read. A live view is not a transaction across the whole session tree.
 
 The sidebar uses V2's `sidebar.content` slot. It shows the cache hit rate and request count for assistant steps in the selected session and its descendants. Click the indicator to open the dialog. To disable the indicator, use the plugin's `sidebar: false` option. When no dialog or sidebar watches a session, the plugin clears the session's timers and cancels reads in progress. When the plugin unloads, it also removes the event listener and UI registrations.
 
@@ -72,7 +74,18 @@ hit = cache read / (fresh input + cache read)
 
 The denominator excludes cache writes. If the denominator is zero, the dialog shows `n/a`. Request cache efficiency is a separate metric. It is the number of requests with positive cache reads divided by the number of recorded requests.
 
-Counts accumulate over requests. Thus, repeated reads of the same prefix can exceed the model's context window. The plugin adds recorded costs. It does not estimate costs from current model prices.
+Counts accumulate over requests. Thus, repeated reads of the same prefix can exceed the model's context window. The plugin adds recorded costs. It also estimates cache savings from current model prices when available:
+
+```text
+savings = cache read × (input price − cache read price)
+        + cache write × (input price − cache write price)
+```
+
+Prices are USD per million tokens. The base (non-tiered) model price is used when the catalog provides several tiers. Unpriced models are excluded, and the report states how many models had pricing. Estimated savings are shown separately from recorded cost and can be negative when cache writes cost more than the fresh input they replace.
+
+## Model pricing
+
+The plugin reads `client.model.list()` once and reuses the result for ten minutes. A pricing failure never fails the usage collection; the savings line is simply omitted. The plugin does not fetch prices on every refresh.
 
 ## Models and subagents
 
@@ -88,6 +101,6 @@ Each subagent row includes that subagent's descendants. The row shows the model 
 - [TypeScript client](https://opencode.ai/v2/docs/build/client)
 - [OpenAPI specification](https://opencode.ai/v2/openapi.json)
 - [OpenCode token accounting](https://github.com/anomalyco/opencode/blob/dev/packages/schema/src/token-usage.ts)
-- [OpenTUI 0.6.8 clipboard API](https://opentui.com/docs/core-concepts/clipboard)
+- [OpenTUI 0.9.18 clipboard API](https://opentui.com/docs/core-concepts/clipboard)
 
-The implementation is typechecked against published `@opencode/plugin` and `@opencode/client` **2.1.4**. That client provides message listing through `client.message.list()`. The online OpenAPI reference may show a newer operation grouping. When you change API calls, use the generated types from the target package version.
+The implementation is typechecked against published `@opencode/plugin` and `@opencode/client` **2.5.1** in CI, and against **2.1.4** as the minimum supported client. The online OpenAPI reference may show a newer operation grouping. When you change API calls, use the generated types from the target package version.

@@ -4,11 +4,15 @@ The plugin uses colors from the OpenCode theme. It assigns a color to the cache 
 
 ## The color levels
 
+The defaults are:
+
 - 90% or more: the success color
 - 70% to 89%: the info color
 - 40% to 69%: the warning color
 - below 40%: the error color
 - no rate: the muted color
+
+Set the `thresholds` plugin option to change the boundaries. Help and the dialog use the configured values. The thresholds must be descending.
 
 If no rate is available, the plugin shows `n/a` in the muted color. A session with no tokens can have no rate.
 
