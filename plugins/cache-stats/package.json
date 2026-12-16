@@ -1,11 +1,34 @@
 {
   "name": "opencode-cache-stats",
-  "version": "2.0.0",
-  "private": true,
+  "version": "2.1.0",
+  "description": "OpenCode V2 TUI plugin for cache hit rates, token usage, costs, and estimated savings",
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./tui": "./tui.tsx"
   },
+  "files": [
+    "*.ts",
+    "*.tsx",
+    "!*.test.ts",
+    "!test-helpers.ts"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nmdra/opencode-cache-stats.git",
+    "directory": "plugins/cache-stats"
+  },
+  "homepage": "https://github.com/nmdra/opencode-cache-stats#readme",
+  "bugs": {
+    "url": "https://github.com/nmdra/opencode-cache-stats/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "cache",
+    "tokens",
+    "tui"
+  ],
   "dependencies": {
     "@opencode/client": "2.5.1",
     "@opencode/plugin": "2.5.1"
@@ -14,5 +37,8 @@
     "@opentui/core": ">=0.8.0",
     "@opentui/solid": ">=0.8.0",
     "solid-js": ">=1.9.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
