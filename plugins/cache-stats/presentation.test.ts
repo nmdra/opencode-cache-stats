@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  countLabel,
   dialogLayout,
+  footerHints,
   formatCost,
   formatHit,
   formatNumber,
@@ -11,15 +13,19 @@ import {
   progressBar,
   recentWindow,
   scrollLabel,
+  summaryRows,
+  tabStripWidth,
   trendGlyph,
+  VIEWS,
+  viewTabLabels,
 } from "./presentation.ts";
 import { summarize } from "./stats.ts";
 import { assistant, tokens } from "./test-helpers.ts";
 
 test("uses a compact dialog instead of scaling the layout with a wide terminal", () => {
   assert.equal(dialogLayout(200, 60).width, 58);
-  assert.equal(dialogLayout(200, 60).bodyHeight, 12);
-  assert.equal(dialogLayout(80, 24).bodyHeight, 12);
+  assert.equal(dialogLayout(200, 60).bodyHeight, 13);
+  assert.equal(dialogLayout(80, 24).bodyHeight, 13);
 });
 
 test("reserves space for fixed headers and footer at short terminal heights", () => {
@@ -29,6 +35,78 @@ test("reserves space for fixed headers and footer at short terminal heights", ()
     assert.ok(layout.bodyHeight + chrome <= rows - 2, `overflow at ${rows} rows`);
     assert.ok(layout.bodyHeight >= 1);
   }
+});
+
+test("breaks down layout modes at narrow, medium, and wide widths", () => {
+  const narrow = dialogLayout(32, 24);
+  assert.equal(narrow.width, 28);
+  assert.equal(narrow.compact, true);
+  assert.equal(narrow.wide, false);
+  assert.equal(narrow.twoColumns, false);
+
+  const medium = dialogLayout(42, 24);
+  assert.equal(medium.width, 38);
+  assert.equal(medium.compact, false);
+  assert.equal(medium.wide, false);
+  assert.equal(medium.twoColumns, false);
+
+  const wide = dialogLayout(54, 24);
+  assert.equal(wide.width, 50);
+  assert.equal(wide.compact, false);
+  assert.equal(wide.wide, true);
+  assert.equal(wide.twoColumns, true);
+
+  const maximum = dialogLayout(80, 24);
+  assert.equal(maximum.width, 58);
+  assert.equal(maximum.wide, true);
+});
+
+test("fits a full two-column summary with coverage and compaction at normal height", () => {
+  assert.equal(summaryRows(true, true, true), 13);
+  assert.equal(summaryRows(true, false, false), 10);
+  assert.ok(dialogLayout(80, 24).bodyHeight >= summaryRows(true, true, true));
+});
+
+test("caps model and agent count labels at 99+", () => {
+  assert.equal(countLabel(0), "0");
+  assert.equal(countLabel(99), "99");
+  assert.equal(countLabel(100), "99+");
+  assert.equal(countLabel(1234), "99+");
+});
+
+test("keeps help scroll hints visible and footers within their breakpoints", () => {
+  for (const columns of [28, 32, 42, 54, 80]) {
+    const hints = footerHints("help", dialogLayout(columns, 24));
+    assert.ok(hints.includes("↑↓ scroll"), `missing scroll hint at ${columns} columns`);
+  }
+  assert.equal(footerHints("help", dialogLayout(32, 24)), "↑↓ scroll · h back · esc");
+  assert.ok(footerHints("summary", dialogLayout(32, 24)).length <= 26);
+  assert.ok(footerHints("summary", dialogLayout(42, 24)).length <= 36);
+});
+
+test("keeps tabs, counts, and footer hints inside every supported width", () => {
+  for (let columns = 28; columns <= 120; columns++) {
+    const layout = dialogLayout(columns, 24);
+    for (const active of [...VIEWS, "help"] as const) {
+      for (const view of [...VIEWS, "help"] as const) {
+        assert.ok(
+          footerHints(view, layout).length <= layout.width,
+          `footer overflow for ${view} at ${columns} columns (${layout.width} cells)`,
+        );
+      }
+      const labels = viewTabLabels(layout.compact, active, 150, 150, layout.tabCounts).map((tab) => tab.label);
+      assert.ok(
+        tabStripWidth(labels) <= layout.width,
+        `tab overflow for ${active} at ${columns} columns: ${labels.join(" ")}`,
+      );
+    }
+  }
+  assert.equal(dialogLayout(28, 24).tabCounts, false);
+  assert.equal(dialogLayout(30, 24).tabCounts, true);
+  const hiddenCounts = viewTabLabels(true, "models", 150, 150, false).map((tab) => tab.label);
+  assert.deepEqual(hiddenCounts, ["Sum", "[Mod]", "Use", "Agt"]);
+  const shownCounts = viewTabLabels(true, "models", 150, 150, true).map((tab) => tab.label);
+  assert.deepEqual(shownCounts, ["Sum", "[Mod] 99+", "Use", "Agt 99+"]);
 });
 
 test("adapts narrow layouts and explicitly rejects unusably small terminals", () => {

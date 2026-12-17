@@ -32,7 +32,7 @@ Assistant totals exclude compaction messages. The separate **Compaction** sectio
 
 ## Live updates and sidebar
 
-The plugin uses V2's `context.data.listen()` for step completion/failure, compaction, usage, session creation/deletion/rename, committed revert, and reconnect events. Events for unrelated session trees do not start collection. Streamed text/tool deltas do not start collection. The plugin groups related event bursts for 750 ms. If events arrive during a read, the plugin queues another refresh. It does not run overlapping refreshes.
+The plugin uses V2's `context.data.listen()` for step completion/failure, compaction, usage, session creation/fork/deletion/rename, committed revert, and reconnect events. Events for unrelated session trees do not start collection. Streamed text/tool deltas do not start collection. The plugin groups related event bursts for 750 ms. If events arrive during a read, the plugin queues another refresh. It does not run overlapping refreshes.
 
 The dialog and sidebar share refresh work for the same selected session. While either watches a session, a 30-second reconciliation recovers missed events; the interval is configurable and can be disabled. Press **r** to request an immediate refresh. If a refresh fails, the plugin keeps the last complete snapshot and clearly marks it stale. Live refreshes reuse cached finalized pages and normally read only the newest page for each message type. Long or wide session trees can still take longer on the first read. A live view is not a transaction across the whole session tree.
 
@@ -48,7 +48,7 @@ Narrow layouts show fewer samples. The displayed rate uses those visible samples
 
 Summary, Models, Usage, and Agents share a fixed header and footer. The dialog has one scrollable body. Use Tab/Shift+Tab and Left/Right to select views, or press **1**–**4** to jump directly. When you change a view, the body returns to the top. Live updates do not change the selected view. The plugin remembers the last view across dialog openings and TUI restarts. Press **h** to open help in the same dialog. Help keeps the live subscription and the previous view.
 
-Presentation helpers limit the dialog width to the host's medium size. They reserve space for controls before they calculate the body height. View tabs show model and subagent counts. The header puts the session title next to `Cache Stats |`. Native terminal-cell truncation shortens long or Unicode names. Flex rows align values to the right without collisions from string padding. Recorded USD amounts keep precision for small nonzero values. They do not use an approximation prefix. Help contains the cache hit level legend. The legend does not use a permanent footer row.
+Presentation helpers limit the dialog width to the host's medium size. They reserve space for controls before they calculate the body height. View tabs show model and subagent counts when space permits. The header puts the session title next to `Cache Stats |` on medium and wide terminals, or `Stats |` on narrow ones. Native terminal-cell truncation shortens long or Unicode names. Flex rows align values to the right without collisions from string padding. Recorded USD amounts keep precision for small nonzero values. They do not use an approximation prefix. Help contains the cache hit level legend, the scroll hint, and the empty-view refresh key. The legend does not use a permanent footer row.
 
 ## Reports and clipboard
 
@@ -72,7 +72,7 @@ The total token count follows OpenCode's `TokenUsage.total`. It is the sum of th
 hit = cache read / (fresh input + cache read)
 ```
 
-The denominator excludes cache writes. If the denominator is zero, the dialog shows `n/a`. Request cache efficiency is a separate metric. It is the number of requests with positive cache reads divided by the number of recorded requests.
+The denominator excludes cache writes. If the denominator is zero, the dialog shows `n/a`. The cache-read ratio is a separate metric: the number of requests with positive cache reads divided by the number of recorded requests.
 
 Counts accumulate over requests. Thus, repeated reads of the same prefix can exceed the model's context window. The plugin adds recorded costs. It also estimates cache savings from current model prices when available:
 

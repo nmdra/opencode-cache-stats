@@ -27,6 +27,8 @@ test("accepts nested or flat hit thresholds and rejects non-descending limits", 
     good: 80,
     fair: 50,
   });
+  assert.deepEqual(parseOptions({ thresholds: { excellent: 90, good: 70, fair: 0 } }).thresholds, DEFAULT_THRESHOLDS);
+  assert.deepEqual(parseOptions({ excellent: 90, good: 70, fair: 0 }).thresholds, DEFAULT_THRESHOLDS);
 });
 
 test("validates remembered view preferences", () => {

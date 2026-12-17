@@ -8,17 +8,26 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Single-row view navigation on full-width dialogs, optional view counts, and **1**–**4** quick keys.
 - Remembered view preferences across dialog openings and TUI restarts.
-- Richer Summary metrics: requests with cache reads, cache writes, and savings pricing coverage.
-- Ranked model and subagent cards with cached-request ratios, token share, and compact metadata.
-- Contextual empty states, a live refresh spinner, and a wider footer key summary.
+- Richer Summary metrics: cache-read requests, cache writes, and savings pricing coverage.
+- Ranked model and subagent cards with cache-read ratios, token share, and compact metadata.
+- Contextual empty states with **Enter** / **r** refresh, a live refresh spinner, and a wider footer key summary.
 - A mini cache hit bar and request/token totals in the sidebar indicator.
 
 ### Changed
 
 - Totals always cover the selected session and all descendants; the scope filter has been removed.
 - Expanded the Usage view with cache-write and total-token averages and clearer compaction details.
-- Help now documents reading the numbers, hit levels, report behavior, and session-tree accounting.
+- Help now documents reading the numbers, hit levels, report behavior, session-tree accounting, and scrolling.
 - Updated the dialog header to `Cache Stats` and documented the new navigation behavior.
+- Standardized cache-read, cache-hit, and session-tree terminology across the dialog, Help, docs, and reports.
+
+### Fixed
+
+- Summary fits its full two-column content, including pricing coverage and compaction, without clipping.
+- Compact header, tabs, and footer hints stay within the dialog at every supported width; tab counts hide where they would overflow.
+- Empty views can refresh with **Enter** as well as **r**.
+- Forked sessions refresh the parent tree when `session.forked` arrives.
+- Hit thresholds reject `fair: 0` so the Poor level remains reachable.
 
 ## [2.1.0] - 2026-12-16
 

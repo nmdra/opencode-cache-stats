@@ -3,22 +3,68 @@ import { hitPct, mergeAcc, newAcc, RECENT_LIMIT, type RequestSample } from "./st
 export const VIEWS = ["summary", "models", "usage", "agents"] as const;
 export type StatsView = (typeof VIEWS)[number] | "help";
 
+const VIEW_LABELS = { summary: "Summary", models: "Models", usage: "Usage", agents: "Agents" } as const;
+const SHORT_LABELS = { summary: "Sum", models: "Mod", usage: "Use", agents: "Agt" } as const;
+
 export function nextView(view: StatsView, direction = 1): StatsView {
   const index = (VIEWS as readonly StatsView[]).indexOf(view);
   if (index < 0) return direction < 0 ? VIEWS[VIEWS.length - 1] : VIEWS[0];
   return VIEWS[(index + direction + VIEWS.length) % VIEWS.length];
 }
 
+export function summaryRows(twoColumns: boolean, hasCoverage: boolean, hasCompaction: boolean): number {
+  const metrics = twoColumns ? 5 : 9;
+  return 1 + metrics + (hasCoverage ? 1 : 0) + 4 + (hasCompaction ? 2 : 0);
+}
+
+export const SUMMARY_TWO_COLUMN_ROWS = summaryRows(true, true, true);
+
 export function dialogLayout(columns: number, rows: number) {
   const width = Math.max(0, Math.min(60, Math.floor(columns) - 2) - 2);
   return {
     width,
     bodyWidth: Math.max(0, width - 2),
-    bodyHeight: Math.max(1, Math.min(12, Math.floor(rows) - 11)),
+    bodyHeight: Math.max(1, Math.min(SUMMARY_TWO_COLUMN_ROWS, Math.floor(rows) - 11)),
     compact: width < 38,
     twoColumns: width >= 40,
+    wide: width >= 50,
+    tabCounts: width >= 25,
     supported: columns >= 28 && rows >= 12,
   };
+}
+
+export function countLabel(value: number): string {
+  return value > 99 ? "99+" : String(value);
+}
+
+export function viewTabLabels(
+  compact: boolean,
+  active: StatsView,
+  modelCount: number,
+  agentCount: number,
+  tabCounts = true,
+): { view: (typeof VIEWS)[number]; label: string }[] {
+  return VIEWS.map((view) => {
+    const base = compact ? SHORT_LABELS[view] : VIEW_LABELS[view];
+    const count = tabCounts ? (view === "models" ? modelCount : view === "agents" ? agentCount : 0) : 0;
+    const suffix = count > 0 ? ` ${countLabel(count)}` : "";
+    return { view, label: `${active === view ? `[${base}]` : base}${suffix}` };
+  });
+}
+
+export function tabStripWidth(labels: readonly string[]): number {
+  return labels.reduce((total, label) => total + label.length, 0) + Math.max(0, labels.length - 1);
+}
+
+export function footerHints(view: StatsView, layout: ReturnType<typeof dialogLayout>): string {
+  if (view === "help") {
+    if (layout.compact) return "↑↓ scroll · h back · esc";
+    if (!layout.wide) return "↑↓ scroll · h back · esc close";
+    return "↑↓ scroll · 1–4 jump · h back · esc close";
+  }
+  if (layout.compact) return "1–4 · r · m/j";
+  if (!layout.wide) return "Tab / 1–4 view · r · m/j";
+  return "Tab / 1–4 view · r refresh · m/j copy";
 }
 
 export function formatNumber(value: number): string {

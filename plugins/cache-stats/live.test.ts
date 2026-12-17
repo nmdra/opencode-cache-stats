@@ -164,6 +164,44 @@ test("discovers a newly created child and refreshes after reconnect", async () =
   hub.dispose();
 });
 
+test("discovers a newly forked child session", async () => {
+  let forked = false,
+    reads = 0;
+  const source = events();
+  const hub = createLiveStats(
+    client({
+      get: async ({ sessionID }) => {
+        reads++;
+        return session(sessionID);
+      },
+      list: async (input) => ({ data: forked && input?.parentID === "root" ? [session("fork")] : [], cursor: {} }),
+    }),
+    source,
+    { debounceMs: 1, pollMs: 0 },
+  );
+  let latest: LiveState = { loading: false, stale: false };
+  hub.watch("root", (state) => {
+    latest = state;
+  });
+  await settle();
+  forked = true;
+  source.emit({
+    id: "evt_forked",
+    created: 1,
+    type: "session.forked",
+    durable: { aggregateID: "fork", seq: 1, version: 2 },
+    data: {
+      sessionID: "fork",
+      parentID: "root",
+      boundary: { type: "through", messageID: "msg_one" },
+    },
+  });
+  await tick();
+  assert.equal(reads, 2);
+  assert.equal(latest.stats?.subagents, 1);
+  hub.dispose();
+});
+
 test("aborts an in-flight read on unsubscribe and makes cleanup idempotent", async () => {
   let finish!: () => void;
   const pending = new Promise<void>((resolve) => {

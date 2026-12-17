@@ -12,7 +12,7 @@ The defaults are:
 - below 40%: the error color
 - no rate: the muted color
 
-Set the `thresholds` plugin option to change the boundaries. Help and the dialog use the configured values. The thresholds must be descending.
+Set the `thresholds` plugin option to change the boundaries. Help and the dialog use the configured values. The thresholds must be descending and greater than zero.
 
 If no rate is available, the plugin shows `n/a` in the muted color. A session with no tokens can have no rate.
 

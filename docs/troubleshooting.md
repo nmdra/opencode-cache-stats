@@ -42,7 +42,7 @@ The estimate requires model prices from `client.model.list()`. Custom or local m
 
 ## The dialog is long or the terminal is narrow
 
-Use Tab, Left/Right, or **1**–**4** to select a view instead of scrolling through every section. Use Up/Down and Page Up/Page Down to scroll the selected view. Use Home/End to move to the first or last row. The dialog shortens names to fit the available terminal cells. Values stay aligned to the right. Narrow layouts show metrics in a single column and use shorter labels. Below 28 × 12, resize the terminal as requested. Escape always closes the dialog.
+Use Tab, Left/Right, or **1**–**4** to select a view instead of scrolling through every section. Use Up/Down and Page Up/Page Down to scroll the selected view. Use Home/End to move to the first or last row. The dialog shortens names to fit the available terminal cells. Values stay aligned to the right. Narrow layouts show metrics in a single column, shorten the header and labels, and hide tab counts at the smallest widths. In an empty view, press **Enter** or **r** to refresh. Below 28 × 12, resize the terminal as requested. Escape always closes the dialog.
 
 If no compaction messages exist, the dialog does not show compaction. Help (**h**) contains the full key list, accounting notes, and cache hit level legend. This keeps the statistics views and footer short.
 

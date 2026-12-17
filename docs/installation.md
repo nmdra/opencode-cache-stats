@@ -63,7 +63,7 @@ The sidebar indicator is enabled by default. To disable it, use the object form:
 
 - `pollMs`: reconciliation interval while a dialog or sidebar watches a session. Use `0` to disable polling.
 - `debounceMs`: event coalescing delay. Use `0` for immediate refreshes.
-- `thresholds`: cache-hit boundaries for the labels and colors. Values must be descending.
+- `thresholds`: cache-hit boundaries for the labels and colors. Values must be descending and greater than zero.
 
 Malformed options fall back to the defaults.
 

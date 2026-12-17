@@ -36,6 +36,7 @@ export function affectedSessions(event: OpenCodeEvent): string[] | undefined {
     case "server.connected":
       return [];
     case "session.created":
+    case "session.forked":
       return [event.data.sessionID, ...(event.data.parentID ? [event.data.parentID] : [])];
     case "session.step.ended":
     case "session.step.failed":

@@ -39,7 +39,8 @@ export function parseOptions(value: unknown): CacheStatsOptions {
   const excellent = threshold(limits.excellent, DEFAULT_OPTIONS.thresholds.excellent);
   const good = threshold(limits.good, DEFAULT_OPTIONS.thresholds.good);
   const fair = threshold(limits.fair, DEFAULT_OPTIONS.thresholds.fair);
-  const thresholds = excellent > good && good > fair ? { excellent, good, fair } : DEFAULT_OPTIONS.thresholds;
+  const thresholds =
+    excellent > good && good > fair && fair > 0 ? { excellent, good, fair } : DEFAULT_OPTIONS.thresholds;
   return {
     sidebar: raw.sidebar !== false,
     pollMs: milliseconds(raw.pollMs, DEFAULT_OPTIONS.pollMs),
