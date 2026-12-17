@@ -28,26 +28,14 @@ export function dialogLayout(columns: number, rows: number) {
     compact: width < 38,
     twoColumns: width >= 40,
     wide: width >= 50,
-    tabCounts: width >= 25,
     supported: columns >= 28 && rows >= 12,
   };
 }
 
-export function countLabel(value: number): string {
-  return value > 99 ? "99+" : String(value);
-}
-
-export function viewTabLabels(
-  compact: boolean,
-  active: StatsView,
-  agentCount: number,
-  tabCounts = true,
-): { view: (typeof VIEWS)[number]; label: string }[] {
+export function viewTabLabels(compact: boolean, active: StatsView): { view: (typeof VIEWS)[number]; label: string }[] {
   return VIEWS.map((view) => {
     const base = compact ? SHORT_LABELS[view] : VIEW_LABELS[view];
-    const count = tabCounts && view === "agents" ? agentCount : 0;
-    const suffix = count > 0 ? ` ${countLabel(count)}` : "";
-    return { view, label: `${active === view ? `[${base}]` : base}${suffix}` };
+    return { view, label: active === view ? `[${base}]` : base };
   });
 }
 

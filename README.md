@@ -20,7 +20,7 @@ The screenshots below show the V2 Summary, Models, and Usage views.
 - Grouped totals for tokens, requests, and cost. The totals include percentages and averages per request.
 - A ranked subagent list with the cache hit rate of each subagent and the model that each subagent used.
 - Live refresh and a trend for the latest 25 recorded requests. Finalized message pages are cached, so refreshes do not re-read long histories.
-- One-row view navigation, the subagent count on the Agents tab, quick keys **1**–**4**, and remembered view preferences across dialog openings.
+- One-row view navigation, quick keys **1**–**4**, and remembered view preferences across dialog openings.
 - Compaction tokens and cost in a separate section. Compaction does not change the request totals for assistant steps.
 - A cache indicator with a mini hit bar in the sidebar, and Markdown/JSON reports that you can copy to the clipboard.
 

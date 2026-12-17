@@ -130,15 +130,8 @@ export function Empty(props: {
   );
 }
 
-export function ViewTabs(props: {
-  theme: Theme;
-  compact: boolean;
-  tabCounts: boolean;
-  active: StatsView;
-  agentCount: number;
-  change: (view: View) => void;
-}) {
-  const tabs = () => viewTabLabels(props.compact, props.active, props.agentCount, props.tabCounts);
+export function ViewTabs(props: { theme: Theme; compact: boolean; active: StatsView; change: (view: View) => void }) {
+  const tabs = () => viewTabLabels(props.compact, props.active);
   return (
     <box flexDirection="row" gap={1} flexShrink={0}>
       {tabs().map(({ view, label }) => (

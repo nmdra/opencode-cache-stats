@@ -17,7 +17,7 @@ Open a session. Run `/cache-stats` or select **Cache stats** in the command pale
 | Home / End | Move to the first / last row |
 | Escape or click `esc` | Close the dialog |
 
-When you change a view, the body returns to the top. The plugin remembers the last view across dialog openings and TUI restarts. Live updates keep the active view. The header, cache hit rate, and footer stay visible when you scroll the body. When scrolling is necessary, an indicator shows the row range. The Agents tab shows the subagent count when it is nonzero. The footer lists the most useful keys for the current width, and Help lists all of them.
+When you change a view, the body returns to the top. The plugin remembers the last view across dialog openings and TUI restarts. Live updates keep the active view. The header, cache hit rate, and footer stay visible when you scroll the body. When scrolling is necessary, an indicator shows the row range. The footer lists the most useful keys for the current width, and Help lists all of them.
 
 ## Views
 
@@ -63,4 +63,4 @@ Reports include the whole session tree, not only the active view. They contain s
 
 ## Small terminals
 
-The dialog adjusts to the terminal width and height. On narrow terminals, the plugin name shortens to `Stats`, the Help control changes to `?`, and tab labels shorten. Tab counts are hidden at the smallest supported widths so the row fits. The session title shares the header row with the plugin name. The dialog shortens the title to fit the available space. If the terminal has fewer than 28 columns or fewer than 12 rows, the dialog asks you to resize the terminal. It does not show an unusable layout. Press Escape to close the dialog.
+The dialog adjusts to the terminal width and height. On narrow terminals, the plugin name shortens to `Stats`, the Help control changes to `?`, and tab labels shorten. The session title shares the header row with the plugin name. The dialog shortens the title to fit the available space. If the terminal has fewer than 28 columns or fewer than 12 rows, the dialog asks you to resize the terminal. It does not show an unusable layout. Press Escape to close the dialog.

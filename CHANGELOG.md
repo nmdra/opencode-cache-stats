@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Single-row view navigation on full-width dialogs, optional subagent count, and **1**–**4** quick keys.
+- Single-row view navigation and **1**–**4** quick keys.
 - Remembered view preferences across dialog openings and TUI restarts.
 - Richer Summary metrics: cache-read requests, cache writes, and savings pricing coverage.
 - Ranked model and subagent cards with cache-read ratios, token share, and compact metadata.
@@ -25,7 +25,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - Summary fits its full two-column content, including pricing coverage and compaction, without clipping.
-- Compact header, tabs, and footer hints stay within the dialog at every supported width; tab counts hide where they would overflow.
+- Compact header, tabs, and footer hints stay within the dialog at every supported width.
 - Empty views, including Agents, can refresh with **Enter** as well as **r**.
 - Forked sessions refresh the parent tree when `session.forked` arrives.
 - Hit thresholds reject `fair: 0` so the Poor level remains reachable.

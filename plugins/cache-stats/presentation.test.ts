@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  countLabel,
   dialogLayout,
   footerHints,
   formatCost,
@@ -67,13 +66,6 @@ test("fits a full two-column summary with coverage and compaction at normal heig
   assert.ok(dialogLayout(80, 24).bodyHeight >= summaryRows(true, true, true));
 });
 
-test("caps model and agent count labels at 99+", () => {
-  assert.equal(countLabel(0), "0");
-  assert.equal(countLabel(99), "99");
-  assert.equal(countLabel(100), "99+");
-  assert.equal(countLabel(1234), "99+");
-});
-
 test("keeps help scroll hints visible and footers within their breakpoints", () => {
   for (const columns of [28, 32, 42, 54, 80]) {
     const hints = footerHints("help", dialogLayout(columns, 24));
@@ -84,7 +76,7 @@ test("keeps help scroll hints visible and footers within their breakpoints", () 
   assert.ok(footerHints("summary", dialogLayout(42, 24)).length <= 36);
 });
 
-test("keeps tabs, counts, and footer hints inside every supported width", () => {
+test("keeps tabs and footer hints inside every supported width", () => {
   for (let columns = 28; columns <= 120; columns++) {
     const layout = dialogLayout(columns, 24);
     for (const active of [...VIEWS, "help"] as const) {
@@ -94,21 +86,17 @@ test("keeps tabs, counts, and footer hints inside every supported width", () => 
           `footer overflow for ${view} at ${columns} columns (${layout.width} cells)`,
         );
       }
-      const labels = viewTabLabels(layout.compact, active, 150, layout.tabCounts).map((tab) => tab.label);
+      const labels = viewTabLabels(layout.compact, active).map((tab) => tab.label);
       assert.ok(
         tabStripWidth(labels) <= layout.width,
         `tab overflow for ${active} at ${columns} columns: ${labels.join(" ")}`,
       );
     }
   }
-  assert.equal(dialogLayout(28, 24).tabCounts, false);
-  assert.equal(dialogLayout(30, 24).tabCounts, true);
-  const hiddenCounts = viewTabLabels(true, "agents", 150, false).map((tab) => tab.label);
-  assert.deepEqual(hiddenCounts, ["Sum", "Mod", "Use", "[Agt]"]);
-  const shownCounts = viewTabLabels(true, "agents", 150, true).map((tab) => tab.label);
-  assert.deepEqual(shownCounts, ["Sum", "Mod", "Use", "[Agt] 99+"]);
-  const noModelCount = viewTabLabels(false, "models", 2, true).map((tab) => tab.label);
-  assert.deepEqual(noModelCount, ["Summary", "[Models]", "Usage", "Agents 2"]);
+  const compactAgents = viewTabLabels(true, "agents").map((tab) => tab.label);
+  assert.deepEqual(compactAgents, ["Sum", "Mod", "Use", "[Agt]"]);
+  const models = viewTabLabels(false, "models").map((tab) => tab.label);
+  assert.deepEqual(models, ["Summary", "[Models]", "Usage", "Agents"]);
 });
 
 test("adapts narrow layouts and explicitly rejects unusably small terminals", () => {

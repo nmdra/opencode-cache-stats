@@ -238,14 +238,7 @@ export function CacheStatsView(props: {
             esc
           </text>
         </box>
-        <ViewTabs
-          theme={theme}
-          compact={layout().compact}
-          tabCounts={layout().tabCounts}
-          active={view()}
-          agentCount={snapshot().subs.length}
-          change={changeView}
-        />
+        <ViewTabs theme={theme} compact={layout().compact} active={view()} change={changeView} />
         <box flexDirection="row" gap={1}>
           <text fg={theme[hitLevel(hit(), thresholds()).color]} flexShrink={0}>
             <b>
