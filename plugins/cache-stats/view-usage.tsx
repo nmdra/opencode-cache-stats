@@ -50,7 +50,7 @@ export function UsageView(props: {
         <Section theme={theme()} title="Requests">
           <Metric
             theme={theme()}
-            label="Cache-read requests"
+            label="Cache-read req."
             value={`${acc().reqsWithCacheRead}/${acc().reqs}`}
             suffix={share(acc().reqsWithCacheRead, acc().reqs)}
           />

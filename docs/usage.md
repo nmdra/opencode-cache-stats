@@ -35,7 +35,7 @@ Each model card is ranked by cache hit rate. It shows the model name, provider, 
 
 ### Usage
 
-The view shows detailed token counts and shares first. It then shows counts of cache-read requests and requests without cache reads, averages per request, and recorded USD costs. The averages cover fresh input, cache reads, cache writes, output, total tokens, and cost. The **Share** column gives a percentage of total tokens. It does not use the cache hit rate denominator. **Cache-read requests** is a different measure from the cache hit rate in the header.
+The view shows detailed token counts and shares first. It then shows counts of cache-read requests and requests without cache reads, averages per request, and recorded USD costs. The averages cover fresh input, cache reads, cache writes, output, total tokens, and cost. The **Share** column gives a percentage of total tokens. It does not use the cache hit rate denominator. **Cache-read req.** is a different measure from the cache hit rate in the header.
 
 If compaction messages exist, a separate section shows the step count, steps without recorded usage, tokens, and cost. Otherwise, the view does not show this section. The combined cost includes assistant usage and recorded compaction usage. It excludes title generation and other auxiliary calls. Help explains accounting limits and how retries are counted. The main views do not repeat these details. When the session tree has no recorded usage, the view explains that usage appears after an assistant step records tokens and offers to refresh with `r` or `Enter`.
 

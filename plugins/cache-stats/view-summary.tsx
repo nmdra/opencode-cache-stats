@@ -52,7 +52,7 @@ export function SummaryView(props: {
             minWidth={0}
           >
             <Metric theme={theme()} label="Requests" value={String(acc().reqs)} />
-            <Metric theme={theme()} label="Cache-read requests" value={`${acc().reqsWithCacheRead}/${acc().reqs}`} />
+            <Metric theme={theme()} label="Cache-read req." value={`${acc().reqsWithCacheRead}/${acc().reqs}`} />
             <Metric theme={theme()} label="Models" value={String(props.stats.perModel.size)} />
             <Metric theme={theme()} label="Subagents" value={String(props.stats.subagents)} />
           </box>
