@@ -17,7 +17,7 @@ Open a session. Run `/cache-stats` or select **Cache stats** in the command pale
 | Home / End | Move to the first / last row |
 | Escape or click `esc` | Close the dialog |
 
-When you change a view, the body returns to the top. The plugin remembers the last view across dialog openings and TUI restarts. Live updates keep the active view. The header, cache hit rate, and footer stay visible when you scroll the body. When scrolling is necessary, an indicator shows the row range. Tabs show model and subagent counts when those are nonzero. The footer lists the most useful keys for the current width, and Help lists all of them.
+When you change a view, the body returns to the top. The plugin remembers the last view across dialog openings and TUI restarts. Live updates keep the active view. The header, cache hit rate, and footer stay visible when you scroll the body. When scrolling is necessary, an indicator shows the row range. The Agents tab shows the subagent count when it is nonzero. The footer lists the most useful keys for the current width, and Help lists all of them.
 
 ## Views
 

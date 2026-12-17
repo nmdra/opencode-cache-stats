@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Single-row view navigation on full-width dialogs, optional view counts, and **1**–**4** quick keys.
+- Single-row view navigation on full-width dialogs, optional subagent count, and **1**–**4** quick keys.
 - Remembered view preferences across dialog openings and TUI restarts.
 - Richer Summary metrics: cache-read requests, cache writes, and savings pricing coverage.
 - Ranked model and subagent cards with cache-read ratios, token share, and compact metadata.

@@ -40,13 +40,12 @@ export function countLabel(value: number): string {
 export function viewTabLabels(
   compact: boolean,
   active: StatsView,
-  modelCount: number,
   agentCount: number,
   tabCounts = true,
 ): { view: (typeof VIEWS)[number]; label: string }[] {
   return VIEWS.map((view) => {
     const base = compact ? SHORT_LABELS[view] : VIEW_LABELS[view];
-    const count = tabCounts ? (view === "models" ? modelCount : view === "agents" ? agentCount : 0) : 0;
+    const count = tabCounts && view === "agents" ? agentCount : 0;
     const suffix = count > 0 ? ` ${countLabel(count)}` : "";
     return { view, label: `${active === view ? `[${base}]` : base}${suffix}` };
   });

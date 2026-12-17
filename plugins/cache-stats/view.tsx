@@ -249,7 +249,6 @@ export function CacheStatsView(props: {
           compact={layout().compact}
           tabCounts={layout().tabCounts}
           active={view()}
-          modelCount={snapshot().perModel.size}
           agentCount={snapshot().subs.length}
           change={changeView}
         />

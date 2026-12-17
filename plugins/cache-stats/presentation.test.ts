@@ -94,7 +94,7 @@ test("keeps tabs, counts, and footer hints inside every supported width", () => 
           `footer overflow for ${view} at ${columns} columns (${layout.width} cells)`,
         );
       }
-      const labels = viewTabLabels(layout.compact, active, 150, 150, layout.tabCounts).map((tab) => tab.label);
+      const labels = viewTabLabels(layout.compact, active, 150, layout.tabCounts).map((tab) => tab.label);
       assert.ok(
         tabStripWidth(labels) <= layout.width,
         `tab overflow for ${active} at ${columns} columns: ${labels.join(" ")}`,
@@ -103,10 +103,12 @@ test("keeps tabs, counts, and footer hints inside every supported width", () => 
   }
   assert.equal(dialogLayout(28, 24).tabCounts, false);
   assert.equal(dialogLayout(30, 24).tabCounts, true);
-  const hiddenCounts = viewTabLabels(true, "models", 150, 150, false).map((tab) => tab.label);
-  assert.deepEqual(hiddenCounts, ["Sum", "[Mod]", "Use", "Agt"]);
-  const shownCounts = viewTabLabels(true, "models", 150, 150, true).map((tab) => tab.label);
-  assert.deepEqual(shownCounts, ["Sum", "[Mod] 99+", "Use", "Agt 99+"]);
+  const hiddenCounts = viewTabLabels(true, "agents", 150, false).map((tab) => tab.label);
+  assert.deepEqual(hiddenCounts, ["Sum", "Mod", "Use", "[Agt]"]);
+  const shownCounts = viewTabLabels(true, "agents", 150, true).map((tab) => tab.label);
+  assert.deepEqual(shownCounts, ["Sum", "Mod", "Use", "[Agt] 99+"]);
+  const noModelCount = viewTabLabels(false, "models", 2, true).map((tab) => tab.label);
+  assert.deepEqual(noModelCount, ["Summary", "[Models]", "Usage", "Agents 2"]);
 });
 
 test("adapts narrow layouts and explicitly rejects unusably small terminals", () => {

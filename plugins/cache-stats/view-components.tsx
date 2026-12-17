@@ -115,11 +115,10 @@ export function ViewTabs(props: {
   compact: boolean;
   tabCounts: boolean;
   active: StatsView;
-  modelCount: number;
   agentCount: number;
   change: (view: View) => void;
 }) {
-  const tabs = () => viewTabLabels(props.compact, props.active, props.modelCount, props.agentCount, props.tabCounts);
+  const tabs = () => viewTabLabels(props.compact, props.active, props.agentCount, props.tabCounts);
   return (
     <box flexDirection="row" gap={1} flexShrink={0}>
       {tabs().map(({ view, label }) => (
