@@ -1,6 +1,7 @@
 import type { Plugin } from "@opencode/plugin/tui";
 import type { JSX } from "@opentui/solid";
-import { collect, type Collected, type CollectionClient } from "./collect.ts";
+import { type Collected, type CollectionClient, collect, createCollectionCache } from "./collect.ts";
+import { createPricingCache } from "./pricing.ts";
 
 export type CacheContext = {
   client: CollectionClient;
@@ -16,6 +17,7 @@ export function setupCacheStats(context: CacheContext, render: (stats: Collected
   let inFlight: AbortController | undefined;
   let disposed = false;
   let dialogOpen = false;
+  const pricing = createPricingCache();
 
   const run = async () => {
     if (disposed || inFlight) return;
@@ -27,10 +29,19 @@ export function setupCacheStats(context: CacheContext, render: (stats: Collected
     const request = new AbortController();
     inFlight = request;
     try {
-      const stats = await collect(context.client, route.sessionID, request.signal);
+      const stats = await collect(context.client, route.sessionID, request.signal, {
+        cache: createCollectionCache(),
+        pricing,
+      });
       const current = context.ui.router.current();
-      if (request.signal.aborted || disposed || current.type !== "session" || current.sessionID !== route.sessionID) return;
-      context.ui.dialog.show(() => render(stats), () => { dialogOpen = false; });
+      if (request.signal.aborted || disposed || current.type !== "session" || current.sessionID !== route.sessionID)
+        return;
+      context.ui.dialog.show(
+        () => render(stats),
+        () => {
+          dialogOpen = false;
+        },
+      );
       // Opening a dialog resets its presentation; apply options afterwards.
       context.ui.dialog.set({ size: "medium", centered: true });
       dialogOpen = true;
@@ -50,19 +61,23 @@ export function setupCacheStats(context: CacheContext, render: (stats: Collected
 
   context.keymap.layer(() => ({
     mode: "global",
-    commands: [{
-      id: "cache-stats.show",
-      title: "Cache stats",
-      group: "Plugin",
-      palette: true,
-      slash: { name: "cache-stats" },
-      run,
-    }],
+    commands: [
+      {
+        id: "cache-stats.show",
+        title: "Cache stats",
+        group: "Plugin",
+        palette: true,
+        slash: { name: "cache-stats" },
+        run,
+      },
+    ],
   }));
 
   return {
     run,
-    cancel() { inFlight?.abort(); },
+    cancel() {
+      inFlight?.abort();
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

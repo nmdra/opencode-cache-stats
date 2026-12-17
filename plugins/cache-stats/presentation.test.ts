@@ -1,16 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  dialogLayout, formatCost, formatHit, formatNumber, hitLevel,
-  nextView, progressBar, recentWindow, scrollLabel, trendGlyph,
+  dialogLayout,
+  footerHints,
+  formatCost,
+  formatHit,
+  formatNumber,
+  formatSignedCost,
+  hitLevel,
+  nextView,
+  progressBar,
+  recentWindow,
+  scrollLabel,
+  summaryRows,
+  tabStripWidth,
+  trendGlyph,
+  VIEWS,
+  viewTabLabels,
 } from "./presentation.ts";
 import { summarize } from "./stats.ts";
 import { assistant, tokens } from "./test-helpers.ts";
 
 test("uses a compact dialog instead of scaling the layout with a wide terminal", () => {
   assert.equal(dialogLayout(200, 60).width, 58);
-  assert.equal(dialogLayout(200, 60).bodyHeight, 12);
-  assert.equal(dialogLayout(80, 24).bodyHeight, 12);
+  assert.equal(dialogLayout(200, 60).bodyHeight, 13);
+  assert.equal(dialogLayout(80, 24).bodyHeight, 13);
 });
 
 test("reserves space for fixed headers and footer at short terminal heights", () => {
@@ -20,6 +34,69 @@ test("reserves space for fixed headers and footer at short terminal heights", ()
     assert.ok(layout.bodyHeight + chrome <= rows - 2, `overflow at ${rows} rows`);
     assert.ok(layout.bodyHeight >= 1);
   }
+});
+
+test("breaks down layout modes at narrow, medium, and wide widths", () => {
+  const narrow = dialogLayout(32, 24);
+  assert.equal(narrow.width, 28);
+  assert.equal(narrow.compact, true);
+  assert.equal(narrow.wide, false);
+  assert.equal(narrow.twoColumns, false);
+
+  const medium = dialogLayout(42, 24);
+  assert.equal(medium.width, 38);
+  assert.equal(medium.compact, false);
+  assert.equal(medium.wide, false);
+  assert.equal(medium.twoColumns, false);
+
+  const wide = dialogLayout(54, 24);
+  assert.equal(wide.width, 50);
+  assert.equal(wide.compact, false);
+  assert.equal(wide.wide, true);
+  assert.equal(wide.twoColumns, true);
+
+  const maximum = dialogLayout(80, 24);
+  assert.equal(maximum.width, 58);
+  assert.equal(maximum.wide, true);
+});
+
+test("fits a full two-column summary with coverage and compaction at normal height", () => {
+  assert.equal(summaryRows(true, true, true), 13);
+  assert.equal(summaryRows(true, false, false), 10);
+  assert.ok(dialogLayout(80, 24).bodyHeight >= summaryRows(true, true, true));
+});
+
+test("keeps help scroll hints visible and footers within their breakpoints", () => {
+  for (const columns of [28, 32, 42, 54, 80]) {
+    const hints = footerHints("help", dialogLayout(columns, 24));
+    assert.ok(hints.includes("↑↓ scroll"), `missing scroll hint at ${columns} columns`);
+  }
+  assert.equal(footerHints("help", dialogLayout(32, 24)), "↑↓ scroll · h back · esc");
+  assert.ok(footerHints("summary", dialogLayout(32, 24)).length <= 26);
+  assert.ok(footerHints("summary", dialogLayout(42, 24)).length <= 36);
+});
+
+test("keeps tabs and footer hints inside every supported width", () => {
+  for (let columns = 28; columns <= 120; columns++) {
+    const layout = dialogLayout(columns, 24);
+    for (const active of [...VIEWS, "help"] as const) {
+      for (const view of [...VIEWS, "help"] as const) {
+        assert.ok(
+          footerHints(view, layout).length <= layout.width,
+          `footer overflow for ${view} at ${columns} columns (${layout.width} cells)`,
+        );
+      }
+      const labels = viewTabLabels(layout.compact, active).map((tab) => tab.label);
+      assert.ok(
+        tabStripWidth(labels) <= layout.width,
+        `tab overflow for ${active} at ${columns} columns: ${labels.join(" ")}`,
+      );
+    }
+  }
+  const compactAgents = viewTabLabels(true, "agents").map((tab) => tab.label);
+  assert.deepEqual(compactAgents, ["Sum", "Mod", "Use", "[Agt]"]);
+  const models = viewTabLabels(false, "models").map((tab) => tab.label);
+  assert.deepEqual(models, ["Summary", "[Models]", "Usage", "Agents"]);
 });
 
 test("adapts narrow layouts and explicitly rejects unusably small terminals", () => {
@@ -77,10 +154,12 @@ test("keeps small hit and miss fractions visible without changing total bar widt
 });
 
 test("spaces trend samples to fit the viewport and weights only visible samples", () => {
-  const messages = Array.from({ length: 30 }, (_, i) => assistant(`msg_${i}`, {
-    time: { created: i },
-    tokens: tokens({ input: 1, cache: { read: i, write: 0 } }),
-  }));
+  const messages = Array.from({ length: 30 }, (_, i) =>
+    assistant(`msg_${i}`, {
+      time: { created: i },
+      tokens: tokens({ input: 1, cache: { read: i, write: 0 } }),
+    }),
+  );
   const samples = summarize(messages).recent;
   const narrow = recentWindow(samples, 11);
   assert.equal(narrow.samples.length, 6);
@@ -111,10 +190,21 @@ test("shows accurate scroll positions only when scrolling is needed", () => {
   assert.equal(scrollLabel(0, 0, 42), "");
 });
 
-test("uses consistent hit levels", () => {
+test("uses consistent hit levels and accepts configured thresholds", () => {
   assert.equal(hitLevel(90).word, "Excellent");
   assert.equal(hitLevel(70).word, "Good");
   assert.equal(hitLevel(40).word, "Fair");
   assert.equal(hitLevel(39).word, "Poor");
   assert.equal(hitLevel(-1).word, "No rate");
+  const thresholds = { excellent: 95, good: 80, fair: 50 };
+  assert.equal(hitLevel(94, thresholds).word, "Good");
+  assert.equal(hitLevel(79, thresholds).word, "Fair");
+  assert.equal(hitLevel(49, thresholds).word, "Poor");
+});
+
+test("formats negative estimated savings without hiding the sign", () => {
+  assert.equal(formatSignedCost(0.025), "$0.0250");
+  assert.equal(formatSignedCost(-0.025), "-$0.0250");
+  assert.equal(formatSignedCost(-0.0000001), "-<$0.00001");
+  assert.equal(formatSignedCost(Number.NaN), "—");
 });

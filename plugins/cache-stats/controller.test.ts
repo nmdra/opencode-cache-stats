@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Plugin } from "@opencode/plugin/tui";
-import { setupCacheStats, type CacheContext } from "./controller.ts";
+import { type CacheContext, setupCacheStats } from "./controller.ts";
 import { client, session } from "./test-helpers.ts";
 
 function harness(api = client()) {
@@ -14,27 +14,48 @@ function harness(api = client()) {
   const toasts: Parameters<Plugin.Context["ui"]["toast"]["show"]>[0][] = [];
   const context: CacheContext = {
     client: api,
-    keymap: { layer(factory) { layer = factory(); } },
+    keymap: {
+      layer(factory) {
+        layer = factory();
+      },
+    },
     ui: {
       router: { current: () => route },
-      toast: { show: (options) => { toasts.push(options); } },
+      toast: {
+        show: (options) => {
+          toasts.push(options);
+        },
+      },
       dialog: {
-        set(options) { presentation = options; },
+        set(options) {
+          presentation = options;
+        },
         show(_render, onClose) {
           // Match the host: showing a new dialog resets its presentation.
           presentation = { size: "medium", centered: false };
           shown++;
           closed = onClose;
         },
-        clear() { cleared++; },
+        clear() {
+          cleared++;
+        },
       },
     },
   };
   const controller = setupCacheStats(context, () => undefined);
   return {
-    controller, toasts, layer: () => layer, shown: () => shown, cleared: () => cleared,
+    controller,
+    toasts,
+    layer: () => layer,
+    shown: () => shown,
+    cleared: () => cleared,
     presentation: () => presentation,
-    navigate(next: typeof route) { route = next; }, close() { closed?.(); },
+    navigate(next: typeof route) {
+      route = next;
+    },
+    close() {
+      closed?.();
+    },
   };
 }
 
@@ -63,7 +84,13 @@ test("applies centered presentation after opening resets the dialog options", as
 });
 
 test("reports server failures without showing zero or partial totals", async () => {
-  const app = harness(client({ messages: async () => { throw new Error("offline"); } }));
+  const app = harness(
+    client({
+      messages: async () => {
+        throw new Error("offline");
+      },
+    }),
+  );
   await app.controller.run();
   assert.equal(app.toasts[0].variant, "error");
   assert.equal(app.shown(), 0);
@@ -71,9 +98,19 @@ test("reports server failures without showing zero or partial totals", async () 
 
 test("deduplicates concurrent opens and suppresses results after navigation", async () => {
   let finish!: () => void;
-  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
   let requests = 0;
-  const app = harness(client({ get: async () => { requests++; await pending; return session("root"); } }));
+  const app = harness(
+    client({
+      get: async () => {
+        requests++;
+        await pending;
+        return session("root");
+      },
+    }),
+  );
   const first = app.controller.run();
   await app.controller.run();
   assert.equal(requests, 1);
@@ -86,12 +123,18 @@ test("deduplicates concurrent opens and suppresses results after navigation", as
 test("unloading aborts pending reads and prevents a late dialog", async () => {
   let finish!: () => void;
   let requestSignal: AbortSignal | undefined;
-  const pending = new Promise<void>((resolve) => { finish = resolve; });
-  const app = harness(client({ get: async (_input, options) => {
-    requestSignal = options?.signal;
-    await pending;
-    return session("root");
-  } }));
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const app = harness(
+    client({
+      get: async (_input, options) => {
+        requestSignal = options?.signal;
+        await pending;
+        return session("root");
+      },
+    }),
+  );
   const first = app.controller.run();
   app.controller.dispose();
   assert.equal(requestSignal?.aborted, true);

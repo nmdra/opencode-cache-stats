@@ -1,4 +1,5 @@
 import type { SessionMessageInfo, TokenUsageInfo } from "@opencode/client";
+import { modelKey, UNKNOWN_MODEL_KEY } from "./model.ts";
 
 export type Acc = {
   input: number;
@@ -31,8 +32,15 @@ export type UsageSummary = {
 
 export function newAcc(): Acc {
   return {
-    input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0,
-    cost: 0, count: 0, reqs: 0, reqsWithCacheRead: 0,
+    input: 0,
+    output: 0,
+    reasoning: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    cost: 0,
+    count: 0,
+    reqs: 0,
+    reqsWithCacheRead: 0,
   };
 }
 
@@ -65,16 +73,24 @@ export function mergeModels(target: Map<string, Acc>, source: Map<string, Acc>):
 }
 
 function recordedUsage(tokens: TokenUsageInfo, cost?: number): Acc {
+  const cacheRead = safe(tokens.cache?.read);
   return {
     ...newAcc(),
-    input: safe(tokens.input), output: safe(tokens.output), reasoning: safe(tokens.reasoning),
-    cacheRead: safe(tokens.cache.read), cacheWrite: safe(tokens.cache.write), cost: safe(cost),
-    reqs: 1, reqsWithCacheRead: safe(tokens.cache.read) > 0 ? 1 : 0,
+    input: safe(tokens.input),
+    output: safe(tokens.output),
+    reasoning: safe(tokens.reasoning),
+    cacheRead,
+    cacheWrite: safe(tokens.cache?.write),
+    cost: safe(cost),
+    reqs: 1,
+    reqsWithCacheRead: cacheRead > 0 ? 1 : 0,
   };
 }
 
 export function recentRequests(samples: readonly RequestSample[]): RequestSample[] {
-  return [...samples].sort((a, b) => a.at - b.at || a.sessionID.localeCompare(b.sessionID) || a.id.localeCompare(b.id)).slice(-RECENT_LIMIT);
+  return [...samples]
+    .sort((a, b) => a.at - b.at || a.sessionID.localeCompare(b.sessionID) || a.id.localeCompare(b.id))
+    .slice(-RECENT_LIMIT);
 }
 
 export function mergeUsage(target: UsageSummary, source: UsageSummary): void {
@@ -106,11 +122,18 @@ export function summarize(messages: readonly SessionMessageInfo[], sessionID = "
     if (!message.tokens) continue;
     const usage = recordedUsage(message.tokens, message.cost);
     mergeAcc(acc, usage);
-    const key = `${message.model.providerID}/${message.model.id}`;
+    // Older or partially recorded messages may omit model metadata.
+    const key = message.model ? modelKey(message.model.providerID, message.model.id) : UNKNOWN_MODEL_KEY;
     const model = perModel.get(key) ?? newAcc();
     mergeAcc(model, usage);
     perModel.set(key, model);
-    recent.push({ id: message.id, sessionID, at: safe(message.time.completed ?? message.time.created), model: key, usage });
+    recent.push({
+      id: message.id,
+      sessionID,
+      at: safe(message.time?.completed ?? message.time?.created),
+      model: key,
+      usage,
+    });
   }
   return { acc, perModel, compaction, recent: recentRequests(recent) };
 }

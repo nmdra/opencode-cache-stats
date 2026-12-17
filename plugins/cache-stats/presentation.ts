@@ -1,24 +1,57 @@
 import { hitPct, mergeAcc, newAcc, RECENT_LIMIT, type RequestSample } from "./stats.ts";
 
 export const VIEWS = ["summary", "models", "usage", "agents"] as const;
-export type StatsView = typeof VIEWS[number] | "help";
+export type StatsView = (typeof VIEWS)[number] | "help";
+
+const VIEW_LABELS = { summary: "Summary", models: "Models", usage: "Usage", agents: "Agents" } as const;
+const SHORT_LABELS = { summary: "Sum", models: "Mod", usage: "Use", agents: "Agt" } as const;
 
 export function nextView(view: StatsView, direction = 1): StatsView {
-  const index = VIEWS.findIndex((item) => item === view);
+  const index = (VIEWS as readonly StatsView[]).indexOf(view);
   if (index < 0) return direction < 0 ? VIEWS[VIEWS.length - 1] : VIEWS[0];
   return VIEWS[(index + direction + VIEWS.length) % VIEWS.length];
 }
+
+export function summaryRows(twoColumns: boolean, hasCoverage: boolean, hasCompaction: boolean): number {
+  const metrics = twoColumns ? 5 : 9;
+  return 1 + metrics + (hasCoverage ? 1 : 0) + 4 + (hasCompaction ? 2 : 0);
+}
+
+export const SUMMARY_TWO_COLUMN_ROWS = summaryRows(true, true, true);
 
 export function dialogLayout(columns: number, rows: number) {
   const width = Math.max(0, Math.min(60, Math.floor(columns) - 2) - 2);
   return {
     width,
     bodyWidth: Math.max(0, width - 2),
-    bodyHeight: Math.max(1, Math.min(12, Math.floor(rows) - 11)),
+    bodyHeight: Math.max(1, Math.min(SUMMARY_TWO_COLUMN_ROWS, Math.floor(rows) - 11)),
     compact: width < 38,
     twoColumns: width >= 40,
+    wide: width >= 50,
     supported: columns >= 28 && rows >= 12,
   };
+}
+
+export function viewTabLabels(compact: boolean, active: StatsView): { view: (typeof VIEWS)[number]; label: string }[] {
+  return VIEWS.map((view) => {
+    const base = compact ? SHORT_LABELS[view] : VIEW_LABELS[view];
+    return { view, label: active === view ? `[${base}]` : base };
+  });
+}
+
+export function tabStripWidth(labels: readonly string[]): number {
+  return labels.reduce((total, label) => total + label.length, 0) + Math.max(0, labels.length - 1);
+}
+
+export function footerHints(view: StatsView, layout: ReturnType<typeof dialogLayout>): string {
+  if (view === "help") {
+    if (layout.compact) return "↑↓ scroll · h back · esc";
+    if (!layout.wide) return "↑↓ scroll · h back · esc close";
+    return "↑↓ scroll · 1–4 jump · h back · esc close";
+  }
+  if (layout.compact) return "1–4 · r · m/j";
+  if (!layout.wide) return "Tab / 1–4 view · r · m/j";
+  return "Tab / 1–4 view · r refresh · m/j copy";
 }
 
 export function formatNumber(value: number): string {
@@ -39,15 +72,28 @@ export function formatCost(value: number): string {
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+export function formatSignedCost(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  return value < 0 ? `-${formatCost(-value)}` : formatCost(value);
+}
+
 export function formatHit(value: number): string {
   return value < 0 ? "n/a" : `${value.toFixed(1)}%`;
 }
 
-export function hitLevel(hit: number) {
+export type HitThresholds = {
+  excellent: number;
+  good: number;
+  fair: number;
+};
+
+export const DEFAULT_THRESHOLDS: HitThresholds = Object.freeze({ excellent: 90, good: 70, fair: 40 });
+
+export function hitLevel(hit: number, thresholds: HitThresholds = DEFAULT_THRESHOLDS) {
   if (hit < 0) return { color: "muted", word: "No rate" } as const;
-  if (hit >= 90) return { color: "success", word: "Excellent" } as const;
-  if (hit >= 70) return { color: "info", word: "Good" } as const;
-  if (hit >= 40) return { color: "warning", word: "Fair" } as const;
+  if (hit >= thresholds.excellent) return { color: "success", word: "Excellent" } as const;
+  if (hit >= thresholds.good) return { color: "info", word: "Good" } as const;
+  if (hit >= thresholds.fair) return { color: "warning", word: "Fair" } as const;
   return { color: "error", word: "Poor" } as const;
 }
 
@@ -60,7 +106,7 @@ export function progressBar(hit: number, width = 12) {
   // Eighth-cell precision keeps small misses visible without coloring an entire
   // cell red. The partial green glyph is rendered on a red miss background.
   const maximum = size * 8;
-  let units = Math.round(rate * maximum / 100);
+  let units = Math.round((rate * maximum) / 100);
   if (rate > 0 && rate < 100 && maximum > 0) units = Math.max(1, Math.min(maximum - 1, units));
   const full = Math.floor(units / 8);
   const fraction = units % 8;
@@ -82,7 +128,7 @@ export function recentWindow(samples: readonly RequestSample[], width: number) {
 }
 
 export function trendGlyph(hit: number): string {
-  return hit < 0 ? "·" : "▁▂▃▄▅▆▇█"[Math.min(7, Math.max(0, Math.floor(hit * 8 / 100)))];
+  return hit < 0 ? "·" : "▁▂▃▄▅▆▇█"[Math.min(7, Math.max(0, Math.floor((hit * 8) / 100)))];
 }
 
 export function scrollLabel(top: number, height: number, total: number): string {
