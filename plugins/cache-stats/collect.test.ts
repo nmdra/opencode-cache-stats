@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { collect, collectionCache, createCollectionCache, selectScope } from "./collect.ts";
+import { collect, collectionCache, createCollectionCache } from "./collect.ts";
 import { assistant, client, compaction, session, tokens } from "./test-helpers.ts";
 
 const signal = () => new AbortController().signal;
@@ -271,7 +271,7 @@ test("does not commit a partial incremental page when a history read fails", asy
   assert.deepEqual([...cache.messages.get("root")!.keys()], ["old"]);
 });
 
-test("provides disjoint main/subagent scopes, trends, and paginated compaction", async () => {
+test("aggregates the session tree with trends and paginated compaction", async () => {
   const filters: string[] = [];
   const result = await collect(
     client({
@@ -292,19 +292,14 @@ test("provides disjoint main/subagent scopes, trends, and paginated compaction",
     "root",
     signal(),
   );
-  const main = selectScope(result, "main");
-  const children = selectScope(result, "subagents");
-  assert.equal(main.acc.reqs, 1);
-  assert.equal(children.acc.reqs, 1);
-  assert.equal(selectScope(result, "all").acc.reqs, 2);
-  assert.equal(main.compaction.reqs, 2);
-  assert.equal(children.compaction.reqs, 2);
+  assert.equal(result.acc.reqs, 2);
   assert.equal(result.compaction.reqs, 4);
   assert.equal(result.acc.cost, 0.5);
   assert.equal(result.compaction.cost, 2);
-  assert.equal(main.perModel.get("acme/model-a")?.reqs, 1);
-  assert.equal(children.subagents, 1);
-  assert.equal(main.subs.length, 0);
+  assert.equal(result.perModel.get("acme/model-a")?.reqs, 2);
+  assert.equal(result.subagents, 1);
+  assert.equal(result.subs.length, 1);
+  assert.equal(result.subs[0].reqs, 1);
   assert.deepEqual(
     result.recent.map((sample) => sample.sessionID),
     ["root", "child"],

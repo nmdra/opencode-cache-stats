@@ -3,7 +3,7 @@ import { Plugin } from "@opencode/plugin/tui";
 import { createEffect } from "solid-js";
 import { setupCacheStats } from "./controller.ts";
 import { createLiveStats } from "./live.ts";
-import { parseOptions, parseScope, parseView, type View } from "./options.ts";
+import { parseOptions, parseView, type View } from "./options.ts";
 import { CacheStatsSidebar } from "./sidebar.tsx";
 import { CacheStatsView } from "./view.tsx";
 
@@ -15,14 +15,13 @@ export default Plugin.define({
       debounceMs: options.debounceMs,
       pollMs: options.pollMs,
     });
-    // Remember the last view and scope across dialog openings and TUI restarts.
+    // Remember the last view across dialog openings and TUI restarts.
     const [preferences, updatePreferences] = context.storage.store("nmdra.cache-stats.preferences", {
-      initial: { view: parseView(undefined), scope: parseScope(undefined) },
+      initial: { view: parseView(undefined) },
     });
-    const savePreferences = (next: { view: View; scope: ReturnType<typeof parseScope> }) => {
+    const savePreferences = (next: { view: View }) => {
       void updatePreferences((draft) => {
         draft.view = next.view;
-        draft.scope = next.scope;
       }).catch(() => {});
     };
     const controller = setupCacheStats(context, (stats) => (
@@ -31,7 +30,6 @@ export default Plugin.define({
         live={live}
         thresholds={options.thresholds}
         initialView={parseView(preferences.view)}
-        initialScope={parseScope(preferences.scope)}
         onPreferenceChange={savePreferences}
       />
     ));

@@ -14,13 +14,13 @@ The screenshots below show the V2 Summary, Models, and Usage views.
 
 ## What it shows
 
-- The overall cache hit rate for the active session. A bar and a word (Excellent, Good, Fair, or Poor) show the level.
+- The overall cache hit rate for the active session and its subagents. A bar and a word (Excellent, Good, Fair, or Poor) show the level.
 - A session summary: total requests, requests that read from the cache, model count, subagent count, total tokens, cache reads and writes, recorded cost, and estimated cache savings when model prices are available.
 - Ranked statistics for each model, with cache hit bars, cache hit rates, cached-request ratios, token share, recorded cost, and estimated savings.
 - Grouped totals for tokens, requests, and cost. The totals include percentages and averages per request.
 - A ranked subagent list with the cache hit rate of each subagent and the model that each subagent used.
-- Live refresh with **All / Main / Subagents** filters and a trend for the latest 25 recorded requests. Finalized message pages are cached, so refreshes do not re-read long histories.
-- One-row view and scope navigation when space allows, view counts, quick keys **1**–**4**, and remembered view/scope preferences across dialog openings.
+- Live refresh and a trend for the latest 25 recorded requests. Finalized message pages are cached, so refreshes do not re-read long histories.
+- One-row view navigation, view counts, quick keys **1**–**4**, and remembered view preferences across dialog openings.
 - Compaction tokens and cost in a separate section. Compaction does not change the request totals for assistant steps.
 - A cache indicator with a mini hit bar in the sidebar, and Markdown/JSON reports that you can copy to the clipboard.
 
@@ -34,13 +34,13 @@ A cache write is a one-time priming cost. The plugin excludes cache writes from 
 
 Estimated savings compare recorded cache reads and writes with the model's fresh-input price. The estimate is shown only for models that expose pricing and is labelled separately from recorded cost. Unpriced models are excluded.
 
-Requests are assistant steps with recorded usage, not individual retry attempts. **All** includes the active session and all descendants, including history before compaction. The plugin reports compaction separately. It excludes title generation and other auxiliary calls. The open dialog refreshes at step boundaries. If a refresh fails, the dialog keeps the data from the last successful refresh and marks that data as stale.
+Requests are assistant steps with recorded usage, not individual retry attempts. Totals include the active session and all descendants, including history before compaction. The plugin reports compaction separately. It excludes title generation and other auxiliary calls. The open dialog refreshes at step boundaries. If a refresh fails, the dialog keeps the data from the last successful refresh and marks that data as stale.
 
-The dialog opens on the last used view and scope, or on **Summary** with **All** scope the first time. Summary shows compact totals, a recent-request trend with spaces between the glyphs, and pricing coverage when some models have no price. Use **Tab** / **Shift+Tab** or **1**–**4** to switch between Summary, Models, Usage, and Agents. On full-width terminals the view tabs and scope filter share one row; narrower dialogs stack them. The scope filter, overall cached token hit rate, and status stay visible while you scroll. Empty scopes explain what to try next. The dialog does not show empty compaction sections or repeat accounting notes. Help contains these details.
+The dialog opens on the last used view, or on **Summary** the first time. Summary shows compact totals, a recent-request trend with spaces between the glyphs, and pricing coverage when some models have no price. Use **Tab** / **Shift+Tab** or **1**–**4** to switch between Summary, Models, Usage, and Agents. The overall cached token hit rate and status stay visible while you scroll. Empty views explain what to try next. The dialog does not show empty compaction sections or repeat accounting notes. Help contains these details.
 
-Press **f** to change the scope. Press **r** or click the status line to refresh. Press **m** to copy Markdown or **j** to copy JSON. Press **h** to open help. Use Up/Down and Page Up/Page Down to scroll. Use Home/End to move to the first or last row. Press Escape to close the dialog. While a refresh runs, the status line shows a spinner.
+Press **r** or click the status line to refresh. Press **m** to copy Markdown or **j** to copy JSON. Press **h** to open help. Use Up/Down and Page Up/Page Down to scroll. Use Home/End to move to the first or last row. Press Escape to close the dialog. While a refresh runs, the status line shows a spinner.
 
-Reports include the whole selected scope, not only the visible tab. Exports require terminal OSC 52 clipboard support. Exports include session metadata, but no prompts, tool outputs, or compaction summaries.
+Reports include the whole session tree, not only the visible tab. Exports require terminal OSC 52 clipboard support. Exports include session metadata, but no prompts, tool outputs, or compaction summaries.
 
 ## Install
 
@@ -73,7 +73,7 @@ If `XDG_CONFIG_HOME` is set, use `$XDG_CONFIG_HOME/opencode` instead. OpenCode a
 
 See [`cli.json.example`](cli.json.example). Configuration changes reload automatically. If necessary, use `/reload`. Open a session. Then run `/cache-stats`.
 
-The sidebar indicator is enabled by default. It uses totals for assistant steps in the selected session and its descendants. To disable the indicator, use an options entry in `cli.json`:
+The sidebar indicator is enabled by default. It uses totals for assistant steps in the selected session and its descendants. To disable the indicator, use an `options` entry in `cli.json`:
 
 ```json
 {

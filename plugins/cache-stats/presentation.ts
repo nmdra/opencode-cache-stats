@@ -17,8 +17,6 @@ export function dialogLayout(columns: number, rows: number) {
     bodyHeight: Math.max(1, Math.min(12, Math.floor(rows) - 11)),
     compact: width < 38,
     twoColumns: width >= 40,
-    // Views, counts, and the scope filter share one row only at the full width.
-    singleNav: width >= 58,
     supported: columns >= 28 && rows >= 12,
   };
 }

@@ -1,5 +1,5 @@
 import type { Plugin } from "@opencode/plugin/tui";
-import { type Collected, type Scope, selectScope } from "./collect.ts";
+import type { Collected } from "./collect.ts";
 import { estimateModelSavings, estimateSavings } from "./pricing.ts";
 import { type Acc, hitPct, sanitize, tokenTotal } from "./stats.ts";
 
@@ -7,19 +7,17 @@ function usage(acc: Acc) {
   return { ...acc, totalTokens: tokenTotal(acc), hitPercent: hitPct(acc) < 0 ? null : hitPct(acc) };
 }
 
-export function buildReport(stats: Collected, scope: Scope, stale = false) {
-  const selected = selectScope(stats, scope);
-  const savings = estimateSavings(selected.perModel, stats.pricing);
+export function buildReport(stats: Collected, stale = false) {
+  const savings = estimateSavings(stats.perModel, stats.pricing);
   return {
     version: 1,
     session: { id: stats.sessionID, title: stats.title },
-    scope,
     capturedAt: new Date(stats.updatedAt).toISOString(),
     stale,
     currency: "USD",
-    assistant: { ...usage(selected.acc), estimatedSavings: savings?.usd ?? null },
-    compaction: usage(selected.compaction),
-    recordedCost: selected.acc.cost + selected.compaction.cost,
+    assistant: { ...usage(stats.acc), estimatedSavings: savings?.usd ?? null },
+    compaction: usage(stats.compaction),
+    recordedCost: stats.acc.cost + stats.compaction.cost,
     estimatedSavings: savings
       ? {
           usd: savings.usd,
@@ -28,21 +26,21 @@ export function buildReport(stats: Collected, scope: Scope, stale = false) {
           basis: "cache reads/writes vs. fresh-input pricing",
         }
       : null,
-    models: [...selected.perModel]
+    models: [...stats.perModel]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([model, acc]) => ({
         model,
         ...usage(acc),
         estimatedSavings: estimateModelSavings(acc, stats.pricing.get(model)) ?? null,
       })),
-    recent: selected.recent.map(({ id, sessionID, at, model, usage: acc }) => ({
+    recent: stats.recent.map(({ id, sessionID, at, model, usage: acc }) => ({
       id,
       sessionID,
       at,
       model,
       ...usage(acc),
     })),
-    subagents: selected.subs.map((sub) => ({ ...sub, hit: sub.hit < 0 ? null : sub.hit })),
+    subagents: stats.subs.map((sub) => ({ ...sub, hit: sub.hit < 0 ? null : sub.hit })),
   };
 }
 
@@ -63,15 +61,15 @@ function money(value: number | null): string {
   return `${value < 0 ? "-" : ""}$${Math.abs(value).toFixed(5)}`;
 }
 
-export function markdownReport(stats: Collected, scope: Scope, stale = false): string {
-  const report = buildReport(stats, scope, stale);
+export function markdownReport(stats: Collected, stale = false): string {
+  const report = buildReport(stats, stale);
   const acc = report.assistant;
   const compaction = report.compaction;
   return [
     "# Cache stats",
     "",
     `Session: ${cell(report.session.title)} (${cell(report.session.id)})`,
-    `Scope: ${scope} · Captured: ${report.capturedAt}${stale ? " · STALE: refresh failed" : ""}`,
+    `Captured: ${report.capturedAt}${stale ? " · STALE: refresh failed" : ""}`,
     "",
     "| Metric | Assistant | Compaction |",
     "| --- | ---: | ---: |",
@@ -122,15 +120,11 @@ export function copyReport(
     ui: Pick<Plugin.Context["ui"], "toast">;
   },
   stats: Collected,
-  scope: Scope,
   format: "markdown" | "json",
   stale = false,
 ): boolean {
   try {
-    const text =
-      format === "json"
-        ? JSON.stringify(buildReport(stats, scope, stale), null, 2)
-        : markdownReport(stats, scope, stale);
+    const text = format === "json" ? JSON.stringify(buildReport(stats, stale), null, 2) : markdownReport(stats, stale);
     if (new TextEncoder().encode(text).length > 256 * 1024) throw new Error("Report too large");
     if (!context.renderer.copyToClipboardOSC52(text)) throw new Error("Clipboard unavailable");
     context.ui.toast.show({

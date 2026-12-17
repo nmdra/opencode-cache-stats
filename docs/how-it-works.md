@@ -24,9 +24,9 @@ The dialog counts one request for each distinct assistant message with recorded 
 
 The plugin excludes messages without token usage from usage totals and request counts. The dialog does not show a notice for these messages. Token usage can be missing during streaming or after a failure. Exported reports keep the missing-usage count. A recorded zero-token step still counts as a request.
 
-## Usage scope
+## What is included
 
-The default **All** scope includes the active session and every descendant, including messages before compaction. **Main** includes only the selected session. **Subagents** includes each descendant once. The scope filter applies to summary totals, model groups, trends, compaction usage, and exports. If you open the dialog inside a subagent, **Main** means that subagent, not its root parent.
+Totals include the session open in the terminal and every descendant, including messages before compaction. Each session in the tree is counted once. The totals apply to summary, model groups, trends, compaction usage, and exports.
 
 Assistant totals exclude compaction messages. The separate **Compaction** section under Usage counts completed/failed compactions with recorded tokens. It also shows the combined cost of assistant and compaction usage. If no compaction messages exist, the view does not show this section. The plugin excludes missing compaction usage without a notice in the dialog. It also excludes title generation and other auxiliary calls. Thus, the combined cost can differ from OpenCode's broader session cost. Help explains these accounting limits. The statistics views do not repeat them.
 
@@ -40,19 +40,19 @@ The sidebar uses V2's `sidebar.content` slot. It shows the cache hit rate, a min
 
 ## Recent-request trend
 
-The trend keeps at most 25 assistant messages with usage for each selected scope. It orders messages by completion time. If completion time is unavailable, it uses creation time. A taller glyph means a higher cache hit rate. A dot means an undefined rate. Spaces between glyphs keep consecutive high rates visually separate.
+The trend keeps at most 25 assistant messages with usage across the session tree. It orders messages by completion time. If completion time is unavailable, it uses creation time. A taller glyph means a higher cache hit rate. A dot means an undefined rate. Spaces between glyphs keep consecutive high rates visually separate.
 
 Narrow layouts show fewer samples. The displayed rate uses those visible samples. Ties use a deterministic order based on session/message IDs. The percentage for the displayed samples is token-weighted. It is not an average of request percentages. The trend excludes compactions and messages without usage. Exports keep up to 25 samples, regardless of the viewport width.
 
 ## Presentation and navigation
 
-Summary, Models, Usage, and Agents share a fixed header and footer. The dialog has one scrollable body. Use Tab/Shift+Tab and Left/Right to select views, or press **1**–**4** to jump directly. Press **f** to select the scope. When you change a view or scope, the body returns to the top. Live updates do not change the selection. The plugin remembers the last view and scope across dialog openings and TUI restarts. Press **h** to open help in the same dialog. Help keeps the live subscription and the previous view.
+Summary, Models, Usage, and Agents share a fixed header and footer. The dialog has one scrollable body. Use Tab/Shift+Tab and Left/Right to select views, or press **1**–**4** to jump directly. When you change a view, the body returns to the top. Live updates do not change the selected view. The plugin remembers the last view across dialog openings and TUI restarts. Press **h** to open help in the same dialog. Help keeps the live subscription and the previous view.
 
-Presentation helpers limit the dialog width to the host's medium size. They reserve space for controls before they calculate the body height. Views and scopes share one row at full width and stack otherwise; view tabs show model and subagent counts. The header puts the session title next to `Cache Stats |`. Native terminal-cell truncation shortens long or Unicode names. Flex rows align values to the right without collisions from string padding. Recorded USD amounts keep precision for small nonzero values. They do not use an approximation prefix. Help contains the cache hit level legend. The legend does not use a permanent footer row.
+Presentation helpers limit the dialog width to the host's medium size. They reserve space for controls before they calculate the body height. View tabs show model and subagent counts. The header puts the session title next to `Cache Stats |`. Native terminal-cell truncation shortens long or Unicode names. Flex rows align values to the right without collisions from string padding. Recorded USD amounts keep precision for small nonzero values. They do not use an approximation prefix. Help contains the cache hit level legend. The legend does not use a permanent footer row.
 
 ## Reports and clipboard
 
-Press **m** to export Markdown. Press **j** to export JSON. Both exports use the current scope and the last complete snapshot. Reports include capture time, stale status, assistant/compaction totals, models, recent requests, and subagent subtree rows. Maps are explicitly serialized to model arrays. Undefined rates become JSON `null` or Markdown `n/a`.
+Press **m** to export Markdown. Press **j** to export JSON. Both exports use the whole session tree and the last complete snapshot. Reports include capture time, stale status, assistant/compaction totals, models, recent requests, and subagent subtree rows. Maps are explicitly serialized to model arrays. Undefined rates become JSON `null` or Markdown `n/a`.
 
 Exports contain session titles/IDs, model identities, and usage figures. They never contain message bodies, prompts, tool output, or compaction summaries. Markdown metadata is escaped. Copying uses the exposed OpenTUI renderer's OSC 52 method. Success means that the sequence was queued. It does not mean that the terminal confirmed clipboard acceptance. Unsupported or inactive terminals and reports over 256 KiB produce an error toast. The plugin does not write files or use a server-side clipboard.
 
@@ -89,7 +89,7 @@ The plugin reads `client.model.list()` once and reuses the result for ten minute
 
 ## Models and subagents
 
-The plugin groups models by provider ID and model ID. Variants share the same row. The model list uses the selected scope. Models and subagents are sorted by cache hit rate, then request count.
+The plugin groups models by provider ID and model ID. Variants share the same row. Models and subagents are sorted by cache hit rate, then request count.
 
 Each subagent row includes that subagent's descendants. The row shows the model used by the most recorded requests in that subtree. Thus, subagent rows can overlap. Do not add subagent rows to calculate the session total. The overall total includes each session exactly once.
 

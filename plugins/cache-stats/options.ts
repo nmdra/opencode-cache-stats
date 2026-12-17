@@ -1,4 +1,3 @@
-import type { Scope } from "./collect.ts";
 import { DEFAULT_THRESHOLDS, type HitThresholds, type StatsView, VIEWS } from "./presentation.ts";
 
 export type CacheStatsOptions = {
@@ -31,10 +30,6 @@ export type View = Exclude<StatsView, "help">;
 
 export function parseView(value: unknown): View {
   return typeof value === "string" && (VIEWS as readonly string[]).includes(value) ? (value as View) : "summary";
-}
-
-export function parseScope(value: unknown): Scope {
-  return value === "main" || value === "subagents" ? value : "all";
 }
 
 export function parseOptions(value: unknown): CacheStatsOptions {

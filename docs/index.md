@@ -14,7 +14,7 @@ hit = cache read / (input + cache read)
 
 The cache hit rate uses token counts from messages in the session and its subagents. A cache write is a one-time priming cost. The cache hit rate does not include cache writes.
 
-Only assistant steps with recorded usage count as requests. The plugin reports compaction separately and excludes other auxiliary calls. It reads all pages, including history before compaction, then caches finalized pages for later live refreshes. The V2 version adds live refresh, All/Main/Subagents filters, a recent-request trend, a sidebar indicator, estimated cache savings, configurable refresh behavior, and Markdown/JSON clipboard reports.
+Only assistant steps with recorded usage count as requests. The plugin reports compaction separately and excludes other auxiliary calls. It reads all pages, including history before compaction, then caches finalized pages for later live refreshes. The V2 version adds live refresh, a recent-request trend, a sidebar indicator, estimated cache savings, configurable refresh behavior, and Markdown/JSON clipboard reports.
 
 The plugin shows a word and a color for the cache hit rate. The word is `Excellent` at 90% or more. The word is `Good` at 70% to 89%. The word is `Fair` at 40% to 69%. The word is `Poor` below 40%. See `docs/colors.md` for the color mapping.
 

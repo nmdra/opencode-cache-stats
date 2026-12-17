@@ -67,7 +67,7 @@ export function CacheStatsSidebar(props: { sessionID: string; live: LiveStats; t
       </box>
       <text fg={context.theme.text.muted} wrapMode="none" truncate>
         {state().stats
-          ? `All · ${state().stats!.acc.reqs} reqs · ${formatNumber(tokenTotal(state().stats!.acc))} tok`
+          ? `${state().stats!.acc.reqs} reqs · ${formatNumber(tokenTotal(state().stats!.acc))} tok`
           : state().stale
             ? "Unavailable · click to open"
             : "Reading session…"}

@@ -27,16 +27,20 @@ async function fixture() {
   );
 }
 
-test("exports selected-scope plain JSON with models, trends, and separate compaction", async () => {
+test("exports plain JSON with models, trends, and separate compaction", async () => {
   const stats = await fixture();
-  const result = buildReport(stats, "main", true);
-  assert.equal(result.assistant.reqs, 1);
-  assert.equal(result.compaction.reqs, 1);
-  assert.equal(result.models[0].reqs, 1);
-  assert.equal(result.recent[0].sessionID, "root");
-  assert.equal(result.recordedCost, 0.75);
+  const result = buildReport(stats, true);
+  assert.equal(result.assistant.reqs, 2);
+  assert.equal(result.compaction.reqs, 2);
+  assert.equal(result.models[0].reqs, 2);
+  assert.deepEqual(
+    result.recent.map((sample) => sample.sessionID),
+    ["child", "root"],
+  );
+  assert.equal(result.recordedCost, 1.5);
   assert.equal(result.stale, true);
-  assert.equal(result.subagents.length, 0);
+  assert.equal(result.subagents.length, 1);
+  assert.ok(!("scope" in result));
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(result)));
   assert.ok(!JSON.stringify(result).includes("PRIVATE MESSAGE BODY"));
   assert.ok(!JSON.stringify(result).includes("private summary"));
@@ -44,11 +48,12 @@ test("exports selected-scope plain JSON with models, trends, and separate compac
 
 test("escapes Markdown metadata and identifies stale snapshots and overlapping subagents", async () => {
   const stats = await fixture();
-  const text = markdownReport(stats, "all", true);
+  const text = markdownReport(stats, true);
   assert.ok(text.includes("title \\| &lt;unsafe&gt; \\`quoted\\`"));
   assert.ok(text.includes("STALE: refresh failed"));
   assert.ok(text.includes("rows may overlap"));
   assert.ok(text.includes("| Recorded steps | 2 | 2 |"));
+  assert.ok(!text.includes("Scope:"));
   assert.ok(!text.includes("PRIVATE MESSAGE BODY"));
 });
 
@@ -74,11 +79,11 @@ test("includes estimated cache savings when model pricing is available", async (
     new AbortController().signal,
     { pricing },
   );
-  const report = buildReport(stats, "main");
+  const report = buildReport(stats);
   assert.equal(report.estimatedSavings?.pricedModels, 1);
   assert.ok(Math.abs((report.assistant.estimatedSavings ?? 0) - 0.0001595) < 1e-12);
   assert.ok(Math.abs((report.models[0].estimatedSavings ?? 0) - 0.0001595) < 1e-12);
-  const text = markdownReport(stats, "main");
+  const text = markdownReport(stats);
   assert.ok(text.includes("Estimated cache savings (USD)"));
   assert.ok(text.includes("0.00016"));
 });
@@ -89,8 +94,8 @@ test("represents undefined rates as JSON null and Markdown n/a", async () => {
     "root",
     new AbortController().signal,
   );
-  assert.equal(buildReport(stats, "all").assistant.hitPercent, null);
-  assert.ok(markdownReport(stats, "all").includes("| Cache hit | n/a | n/a |"));
+  assert.equal(buildReport(stats).assistant.hitPercent, null);
+  assert.ok(markdownReport(stats).includes("| Cache hit | n/a | n/a |"));
 });
 
 test("reports clipboard dispatch accurately and handles unsupported or throwing terminals", async () => {
@@ -112,16 +117,16 @@ test("reports clipboard dispatch accurately and handles unsupported or throwing 
       },
     },
   };
-  assert.equal(copyReport(context, stats, "subagents", "json"), true);
-  assert.equal(JSON.parse(text).scope, "subagents");
+  assert.equal(copyReport(context, stats, "json"), true);
+  assert.equal(JSON.parse(text).session.id, "root");
   assert.equal(variant, "success");
   context.renderer.copyToClipboardOSC52 = () => false;
-  assert.equal(copyReport(context, stats, "all", "markdown"), false);
+  assert.equal(copyReport(context, stats, "markdown"), false);
   assert.equal(variant, "error");
   context.renderer.copyToClipboardOSC52 = () => {
     throw new Error("inactive terminal");
   };
-  assert.equal(copyReport(context, stats, "all", "json"), false);
+  assert.equal(copyReport(context, stats, "json"), false);
 });
 
 test("rejects oversized reports before writing to the terminal clipboard", async () => {
@@ -137,6 +142,6 @@ test("rejects oversized reports before writing to the terminal clipboard", async
     },
     ui: { toast: { show() {} } },
   };
-  assert.equal(copyReport(context, stats, "all", "json"), false);
+  assert.equal(copyReport(context, stats, "json"), false);
   assert.equal(copied, false);
 });

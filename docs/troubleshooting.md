@@ -18,11 +18,11 @@ Check the connected server. Then try again. For a remote server, check the serve
 
 ## There is no rate, or assistant steps lack usage
 
-`n/a` means that fresh input plus cache reads is zero. An empty session or scope has no assistant statistics. During streaming, usage may not be recorded yet. The dialog updates at step boundaries. Failed steps may never receive usage. If a failed step has no usage, the plugin excludes that step from totals without a notice in the dialog.
+`n/a` means that fresh input plus cache reads is zero. An empty session tree has no assistant statistics. During streaming, usage may not be recorded yet. The dialog updates at step boundaries. Failed steps may never receive usage. If a failed step has no usage, the plugin excludes that step from totals without a notice in the dialog.
 
 ## Numbers differ from OpenCode's session totals
 
-The dialog counts recorded assistant steps. It reports compaction separately and excludes title generation and other auxiliary model calls. The request count does not include every retry attempt. Check the selected scope. See [usage scope](how-it-works.md#usage-scope).
+The dialog counts recorded assistant steps. It reports compaction separately and excludes title generation and other auxiliary model calls. The request count does not include every retry attempt. Totals include the active session and all descendants. See [what is included](how-it-works.md#what-is-included).
 
 The model list and overall totals both include the active session and all descendants. Each subagent row also includes that subagent's descendants. Thus, subagent rows can overlap. Do not add overlapping rows together.
 
@@ -34,7 +34,7 @@ The terminal must allow OSC 52 clipboard writes. A success toast confirms that t
 
 ## The sidebar indicator is missing
 
-The plugin does not force OpenCode's sidebar to open. Use OpenCode's settings to make the sidebar visible. Make sure that the plugin's `sidebar` option is not `false`. The indicator always shows assistant usage in All scope. If the indicator shows unavailable or stale data, check the server connection.
+The plugin does not force OpenCode's sidebar to open. Use OpenCode's settings to make the sidebar visible. Make sure that the plugin's `sidebar` option is not `false`. The indicator shows assistant usage for the selected session and its descendants. If the indicator shows unavailable or stale data, check the server connection.
 
 ## Estimated savings are missing
 
@@ -42,7 +42,7 @@ The estimate requires model prices from `client.model.list()`. Custom or local m
 
 ## The dialog is long or the terminal is narrow
 
-Use Tab, Left/Right, or **1**–**4** to select a view instead of scrolling through every section. Use Up/Down and Page Up/Page Down to scroll the selected view. Use Home/End to move to the first or last row. The dialog shortens names to fit the available terminal cells. Values stay aligned to the right. Narrow layouts show metrics in a single column, use shorter labels, and stack views above scopes. Below 28 × 12, resize the terminal as requested. Escape always closes the dialog.
+Use Tab, Left/Right, or **1**–**4** to select a view instead of scrolling through every section. Use Up/Down and Page Up/Page Down to scroll the selected view. Use Home/End to move to the first or last row. The dialog shortens names to fit the available terminal cells. Values stay aligned to the right. Narrow layouts show metrics in a single column and use shorter labels. Below 28 × 12, resize the terminal as requested. Escape always closes the dialog.
 
 If no compaction messages exist, the dialog does not show compaction. Help (**h**) contains the full key list, accounting notes, and cache hit level legend. This keeps the statistics views and footer short.
 

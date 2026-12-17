@@ -43,25 +43,15 @@ export type Sub = {
   model?: string;
 };
 
-export type Scope = "all" | "main" | "subagents";
-
-export type ScopeStats = UsageSummary & {
-  subagents: number;
-  subs: Sub[];
-};
-
-export type Collected = ScopeStats & {
+export type Collected = UsageSummary & {
   sessionID: string;
   sessionIDs: string[];
   title: string;
   updatedAt: number;
   pricing: PricingIndex;
-  scopes: { main: ScopeStats; subagents: ScopeStats };
+  subagents: number;
+  subs: Sub[];
 };
-
-export function selectScope(stats: Collected, scope: Scope): ScopeStats {
-  return scope === "all" ? stats : stats.scopes[scope];
-}
 
 export type CollectOptions = {
   /** Persist finalized message usage between live refreshes. */
@@ -219,8 +209,7 @@ export async function collect(
     requestSignal.throwIfAborted();
     const root = await client.session.get({ sessionID }, requestOptions);
     const seen = new Set([sessionID]);
-    let main = summarize([]);
-    const descendants = summarize([]);
+    const all = summarize([]);
     const tree: { info: SessionInfo; children: string[]; stats: ReturnType<typeof summarize> }[] = [];
     let pending = [root];
     while (pending.length) {
@@ -256,14 +245,13 @@ export async function collect(
           pending.push(child);
         }
         const stats = summarize(messages, info.id);
-        if (info.id === sessionID) main = stats;
-        else mergeUsage(descendants, stats);
+        mergeUsage(all, stats);
         tree.push({ info, children: childIDs, stats });
       }
     }
     requestSignal.throwIfAborted();
 
-    type SessionTotal = Pick<ScopeStats, "acc" | "perModel" | "subagents">;
+    type SessionTotal = Pick<Collected, "acc" | "perModel" | "subagents">;
     const totals = new Map<string, SessionTotal>();
     const subs: Sub[] = [];
     // Breadth-first discovery followed by reverse accumulation avoids recursive stack growth.
@@ -291,9 +279,6 @@ export async function collect(
       }
       totals.set(info.id, value);
     }
-    const all = summarize([]);
-    mergeUsage(all, main);
-    mergeUsage(all, descendants);
     const subagents = totals.get(sessionID)!.subagents;
     const pricing = options.pricing ? await loadPricing(client.model, options.pricing, requestSignal) : new Map();
     const result: Collected = {
@@ -305,10 +290,6 @@ export async function collect(
       subagents,
       subs,
       pricing,
-      scopes: {
-        main: { ...main, subagents: 0, subs: [] },
-        subagents: { ...descendants, subagents, subs },
-      },
     };
     if (options.cache) {
       Object.defineProperty(result, CACHE, { value: options.cache, enumerable: false });
