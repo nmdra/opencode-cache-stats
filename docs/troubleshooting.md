@@ -38,7 +38,7 @@ The plugin does not force OpenCode's sidebar to open. Use OpenCode's settings to
 
 ## Estimated savings are missing
 
-The estimate requires model prices from `client.model.list()`. Custom or local models may not expose pricing, and an offline pricing request is ignored rather than failing usage collection. Pricing is refreshed every ten minutes. If only some models have prices, the estimate covers those models and the report shows the coverage. Use **Recorded cost** for provider-reported spend.
+The estimate requires model prices from `client.model.list()`. Custom or local models may not expose pricing, and an offline pricing request is ignored rather than failing usage collection. Pricing is refreshed every ten minutes. After a failed request, pricing retries after 60 seconds and keeps the last pricing snapshot, if any. If only some models have prices, the estimate covers those models and the report shows the coverage. Use **Recorded cost** for provider-reported spend.
 
 ## The dialog is long or the terminal is narrow
 

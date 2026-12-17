@@ -38,7 +38,8 @@ test("paginates more than 50 children and aggregates nested descendants once", a
     client({
       list: async (input) => {
         if (input?.cursor === "children2") {
-          assert.equal(input.parentID, undefined);
+          assert.equal(input.parentID, "root");
+          assert.equal(input.order, undefined);
           return { data: children.slice(50), cursor: {} };
         }
         if (input?.parentID === "root") return { data: children.slice(0, 50), cursor: { next: "children2" } };

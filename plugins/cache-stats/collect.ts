@@ -69,8 +69,13 @@ type Page<T> = {
 
 const PAGE_SIZE = 100;
 const SESSION_CONCURRENCY = 4;
+const MESSAGE_TYPES = ["assistant", "compaction"] as const;
 
-async function allPages<T>(read: (cursor?: string) => Promise<Page<T>>, signal: AbortSignal): Promise<T[]> {
+async function allPages<T>(
+  read: (cursor?: string) => Promise<Page<T>>,
+  signal: AbortSignal,
+  visit?: (page: Page<T>) => boolean,
+): Promise<T[]> {
   const result: T[] = [];
   const seenCursors = new Set<string>();
   let cursor: string | undefined;
@@ -79,6 +84,7 @@ async function allPages<T>(read: (cursor?: string) => Promise<Page<T>>, signal: 
     const page = await read(cursor);
     signal.throwIfAborted();
     result.push(...page.data);
+    if (visit?.(page)) break;
     cursor = page.cursor.next ?? undefined;
     if (cursor && seenCursors.has(cursor)) {
       throw new Error("The server repeated a pagination cursor.");
@@ -86,6 +92,25 @@ async function allPages<T>(read: (cursor?: string) => Promise<Page<T>>, signal: 
     if (cursor) seenCursors.add(cursor);
   } while (cursor);
   return result;
+}
+
+function messagePage(
+  client: CollectionClient,
+  sessionID: string,
+  type: (typeof MESSAGE_TYPES)[number],
+  order: "asc" | "desc",
+  options: { signal: AbortSignal },
+  cursor?: string,
+) {
+  return client.message.list(
+    {
+      sessionID,
+      limit: PAGE_SIZE,
+      type,
+      ...(cursor ? { cursor } : { order }),
+    },
+    options,
+  );
 }
 
 function isStable(message: SessionMessageInfo): boolean {
@@ -103,22 +128,8 @@ async function fullMessages(
   const groups: SessionMessageInfo[] = [];
   // Filter each timeline to avoid fetching prompts and tool outputs.
   // Sequential types keep the global list-request limit at eight.
-  for (const type of ["assistant", "compaction"] as const) {
-    groups.push(
-      ...(await allPages(
-        (cursor) =>
-          client.message.list(
-            {
-              sessionID,
-              limit: PAGE_SIZE,
-              type,
-              ...(cursor ? { cursor } : { order: "asc" as const }),
-            },
-            options,
-          ),
-        signal,
-      )),
-    );
+  for (const type of MESSAGE_TYPES) {
+    groups.push(...(await allPages((cursor) => messagePage(client, sessionID, type, "asc", options, cursor), signal)));
   }
   return groups;
 }
@@ -131,31 +142,17 @@ async function recentMessages(
   signal: AbortSignal,
 ): Promise<SessionMessageInfo[]> {
   const updates = new Map<string, SessionMessageInfo>();
-  for (const type of ["assistant", "compaction"] as const) {
-    const seenCursors = new Set<string>();
-    let cursor: string | undefined;
-    do {
-      signal.throwIfAborted();
-      const page = await client.message.list(
-        {
-          sessionID,
-          limit: PAGE_SIZE,
-          type,
-          ...(cursor ? { cursor } : { order: "desc" as const }),
-        },
-        options,
-      );
-      signal.throwIfAborted();
-      for (const message of page.data) updates.set(message.id, message);
-      cursor = page.cursor.next ?? undefined;
-      // A full page of known, finalized messages proves that older pages are
-      // already cached. In-flight messages stay in the next refresh window.
-      if (page.data.length > 0 && page.data.every((message) => cached.has(message.id) && isStable(message))) break;
-      if (cursor && seenCursors.has(cursor)) {
-        throw new Error("The server repeated a pagination cursor.");
-      }
-      if (cursor) seenCursors.add(cursor);
-    } while (cursor);
+  for (const type of MESSAGE_TYPES) {
+    await allPages(
+      (cursor) => messagePage(client, sessionID, type, "desc", options, cursor),
+      signal,
+      (page) => {
+        for (const message of page.data) updates.set(message.id, message);
+        // A full page of known, finalized messages proves that older pages are
+        // already cached. In-flight messages stay in the next refresh window.
+        return page.data.length > 0 && page.data.every((message) => cached.has(message.id) && isStable(message));
+      },
+    );
   }
   // Commit only after both filtered histories were read successfully.
   for (const [id, message] of updates) cached.set(id, message);
@@ -224,7 +221,8 @@ export async function collect(
                 client.session.list(
                   {
                     limit: PAGE_SIZE,
-                    ...(cursor ? { cursor } : { parentID: info.id, order: "asc" as const }),
+                    parentID: info.id,
+                    ...(cursor ? { cursor } : { order: "asc" as const }),
                   },
                   requestOptions,
                 ),

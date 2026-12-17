@@ -8,7 +8,7 @@ import {
   collectionCache,
   createCollectionCache,
 } from "./collect.ts";
-import { createPricingCache } from "./pricing.ts";
+import { createPricingCache, seedPricing } from "./pricing.ts";
 
 export type LiveState = {
   stats?: Collected;
@@ -139,10 +139,7 @@ export function createLiveStats(
   return {
     watch(sessionID: string, listener: Listener, initial?: Collected, initialCache?: CollectionCache): () => void {
       if (disposed) return () => {};
-      if (pricing.loadedAt === 0 && initial && initial.pricing.size > 0) {
-        pricing.value = initial.pricing;
-        pricing.loadedAt = Date.now();
-      }
+      if (initial) seedPricing(pricing, initial.pricing);
       const cache = initialCache ?? (initial ? collectionCache(initial) : undefined);
       let entry = entries.get(sessionID);
       if (!entry) {

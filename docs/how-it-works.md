@@ -10,7 +10,7 @@ The plugin reads the session open in the terminal. It does not automatically sel
 2. Reads assistant and compaction histories with `client.message.list({ sessionID, type: "assistant" })` and `type: "compaction"`. It keeps the type filter on every page.
 3. Reads child sessions with `client.session.list({ parentID: sessionID })`. It repeats the collection for every descendant.
 
-The first read of a session walks the complete history in ascending order. The collector caches the finalized assistant and compaction messages by ID. Later live refreshes read the newest page in descending order and stop at a page made entirely of cached, finalized messages. In-flight messages stay in the refresh window until they complete, so their usage is replaced rather than counted twice. A reconnect or committed revert clears the affected cache before the next refresh.
+The first read of a session walks the complete history in ascending order. The collector caches assistant and compaction messages by ID as it reads them. Later live refreshes read the newest page in descending order and stop at a page made entirely of cached, finalized messages. In-flight messages remain in the refresh window until they complete, so their updated usage replaces the cached copy rather than counting twice. A reconnect or committed revert clears the affected cache before the next refresh.
 
 All lists use pagination. The collector follows every `cursor.next`. Session cursors keep their original filters. The collector guards against duplicate message/session IDs and repeated cursors. It reads at most four sessions at the same time, with at most eight list requests in progress. For each session, it reads the two message types in sequence. It does not read prompt or tool-output payloads.
 
@@ -28,7 +28,7 @@ The plugin excludes messages without token usage from usage totals and request c
 
 Totals include the session open in the terminal and every descendant, including messages before compaction. Each session in the tree is counted once. The totals apply to summary, model groups, trends, compaction usage, and exports.
 
-Assistant totals exclude compaction messages. The separate **Compaction** section under Usage counts completed/failed compactions with recorded tokens. It also shows the combined cost of assistant and compaction usage. If no compaction messages exist, the view does not show this section. The plugin excludes missing compaction usage without a notice in the dialog. It also excludes title generation and other auxiliary calls. Thus, the combined cost can differ from OpenCode's broader session cost. Help explains these accounting limits. The statistics views do not repeat them.
+Assistant totals exclude compaction messages. The separate **Compaction** section under Usage counts compaction messages, including steps without recorded usage, and shows recorded tokens and cost. The Recorded cost section also shows the combined cost of assistant and compaction usage. If no compaction messages exist, the view does not show this section. The plugin excludes missing compaction usage without a notice in the dialog. It also excludes title generation and other auxiliary calls. Thus, the combined cost can differ from OpenCode's broader session cost. Help explains these accounting limits. The statistics views do not repeat them.
 
 ## Live updates and sidebar
 
@@ -85,7 +85,7 @@ Prices are USD per million tokens. The base (non-tiered) model price is used whe
 
 ## Model pricing
 
-The plugin reads `client.model.list()` once and reuses the result for ten minutes. A pricing failure never fails the usage collection; the savings line is simply omitted. The plugin does not fetch prices on every refresh.
+The plugin reads `client.model.list()` once and reuses the result for ten minutes. A failed pricing request is retried after 60 seconds and keeps the last pricing snapshot, if any. A pricing failure never fails the usage collection; the savings line is simply omitted when no models have prices. The plugin does not fetch prices on every refresh.
 
 ## Models and subagents
 

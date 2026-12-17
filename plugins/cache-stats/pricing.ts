@@ -1,3 +1,5 @@
+import { modelKey } from "./model.ts";
+
 export type ModelCostLike = {
   tier?: { type: "context"; size: number };
   input: number;
@@ -47,6 +49,12 @@ export function createPricingCache(): PricingCache {
   return { value: new Map(), loadedAt: 0 };
 }
 
+export function seedPricing(cache: PricingCache, value: PricingIndex, now = Date.now()): void {
+  if (cache.loadedAt !== 0 || value.size === 0) return;
+  cache.value = value;
+  cache.loadedAt = now;
+}
+
 function price(value: number | undefined): number {
   return value !== undefined && Number.isFinite(value) && value >= 0 ? value : 0;
 }
@@ -69,7 +77,7 @@ export function pricingFromModels(models: readonly PricingModel[]): PricingIndex
     };
     // The API has used both `id` and `modelID` for the message model key.
     for (const id of new Set([model.modelID, model.id])) {
-      if (id) result.set(`${model.providerID}/${id}`, value);
+      if (id) result.set(modelKey(model.providerID, id), value);
     }
   }
   return result;

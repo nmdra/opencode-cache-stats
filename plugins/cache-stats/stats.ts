@@ -1,4 +1,5 @@
 import type { SessionMessageInfo, TokenUsageInfo } from "@opencode/client";
+import { modelKey, UNKNOWN_MODEL_KEY } from "./model.ts";
 
 export type Acc = {
   input: number;
@@ -122,7 +123,7 @@ export function summarize(messages: readonly SessionMessageInfo[], sessionID = "
     const usage = recordedUsage(message.tokens, message.cost);
     mergeAcc(acc, usage);
     // Older or partially recorded messages may omit model metadata.
-    const key = message.model ? `${message.model.providerID}/${message.model.id}` : "unknown/unknown";
+    const key = message.model ? modelKey(message.model.providerID, message.model.id) : UNKNOWN_MODEL_KEY;
     const model = perModel.get(key) ?? newAcc();
     mergeAcc(model, usage);
     perModel.set(key, model);

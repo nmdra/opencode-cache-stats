@@ -2,11 +2,12 @@
 import type { RGBA } from "@opentui/core";
 import type { JSX } from "@opentui/solid";
 import { createMemo, Show } from "solid-js";
+import { parseModelKey } from "./model.ts";
 import type { View } from "./options.ts";
 import {
   formatHit,
   formatNumber,
-  type HitThresholds,
+  formatSignedCost,
   hitLevel,
   progressBar,
   recentWindow,
@@ -15,12 +16,12 @@ import {
   viewTabLabels,
 } from "./presentation.ts";
 import { type Acc, hitPct, type RequestSample, sanitize, tokenTotal } from "./stats.ts";
-import type { Theme } from "./view-theme.ts";
+import type { Theme, ViewPresentation } from "./view-theme.ts";
 
 export const EMPTY_REFRESH_LABEL = "Refresh now (r / Enter)";
 
 export function shortModel(model: string): string {
-  return sanitize(model.slice(model.indexOf("/") + 1));
+  return sanitize(parseModelKey(model).modelID);
 }
 
 export function share(part: number, total: number): string {
@@ -75,16 +76,35 @@ export function Section(props: { theme: Theme; title: string; detail?: string; c
   );
 }
 
-export function HitBar(props: { theme: Theme; hit: number; width?: number }) {
-  const bar = () => progressBar(props.hit, props.width);
+export function Bar(props: { bar: ReturnType<typeof progressBar>; success: RGBA; error: RGBA; muted: RGBA }) {
   return (
     <>
-      <span style={{ fg: props.theme.success }}>{bar().filled}</span>
-      <Show when={bar().partial}>
-        <span style={{ fg: props.theme.success, bg: props.theme.error }}>{bar().partial}</span>
+      <span style={{ fg: props.success }}>{props.bar.filled}</span>
+      <Show when={props.bar.partial}>
+        <span style={{ fg: props.success, bg: props.error }}>{props.bar.partial}</span>
       </Show>
-      <span style={{ fg: bar().unknown ? props.theme.muted : props.theme.error }}>{bar().empty}</span>
+      <span style={{ fg: props.bar.unknown ? props.muted : props.error }}>{props.bar.empty}</span>
     </>
+  );
+}
+
+export function HitBar(props: { theme: Theme; hit: number; width?: number }) {
+  const bar = () => progressBar(props.hit, props.width);
+  return <Bar bar={bar()} success={props.theme.success} error={props.theme.error} muted={props.theme.muted} />;
+}
+
+export function savingsColor(theme: Theme, usd: number): RGBA {
+  return usd >= 0 ? theme.success : theme.warning;
+}
+
+export function SavingsMetric(props: { theme: Theme; label: string; usd: number }) {
+  return (
+    <Metric
+      theme={props.theme}
+      label={props.label}
+      value={formatSignedCost(props.usd)}
+      color={savingsColor(props.theme, props.usd)}
+    />
   );
 }
 
@@ -135,30 +155,27 @@ export function ViewTabs(props: {
   );
 }
 
-export function RecentTrend(props: {
-  theme: Theme;
-  samples: RequestSample[];
-  width: number;
-  thresholds: HitThresholds;
-}) {
+export function RecentTrend(props: { presentation: ViewPresentation; samples: RequestSample[]; width: number }) {
   const recent = createMemo(() => recentWindow(props.samples, props.width));
+  const theme = () => props.presentation.theme;
+  const thresholds = () => props.presentation.thresholds;
   return (
     <Section
-      theme={props.theme}
+      theme={theme()}
       title={`Recent ${recent().samples.length}`}
       detail={`· ${formatHit(recent().hit)} cache hit`}
     >
       <text wrapMode="none">
         {recent().samples.map((sample, index) => (
-          <span style={{ fg: props.theme[hitLevel(hitPct(sample.usage), props.thresholds).color] }}>
+          <span style={{ fg: theme()[hitLevel(hitPct(sample.usage), thresholds()).color] }}>
             {index > 0 ? " " : ""}
             {trendGlyph(hitPct(sample.usage))}
           </span>
         ))}
       </text>
       <box flexDirection="row" justifyContent="space-between">
-        <text fg={props.theme.muted}>oldest</text>
-        <text fg={props.theme.muted}>newest</text>
+        <text fg={theme().muted}>oldest</text>
+        <text fg={theme().muted}>newest</text>
       </box>
     </Section>
   );

@@ -8,6 +8,7 @@ import {
   type PricingClient,
   type PricingModel,
   pricingFromModels,
+  seedPricing,
 } from "./pricing.ts";
 
 const signal = () => new AbortController().signal;
@@ -106,4 +107,18 @@ test("does not call the model API after cancellation", async () => {
   };
   await assert.rejects(loadPricing(client, createPricingCache(), abort.signal), { name: "AbortError" });
   assert.equal(called, false);
+});
+
+test("seeds an empty pricing cache from an initial snapshot without overwriting loaded prices", () => {
+  const initial = pricingFromModels([model()]);
+  const replacement = pricingFromModels([model({ id: "model-b", modelID: "model-b", cost: [] })]);
+  const cache = createPricingCache();
+  seedPricing(cache, new Map(), 10);
+  assert.equal(cache.loadedAt, 0);
+  seedPricing(cache, initial, 20);
+  assert.equal(cache.value, initial);
+  assert.equal(cache.loadedAt, 20);
+  seedPricing(cache, replacement, 30);
+  assert.equal(cache.value, initial);
+  assert.equal(cache.loadedAt, 20);
 });

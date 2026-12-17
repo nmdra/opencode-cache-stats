@@ -1,22 +1,17 @@
 /** @jsxImportSource @opentui/solid */
 import { usePlugin } from "@opencode/plugin/tui";
-import type { RGBA } from "@opentui/core";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import type { LiveState, LiveStats } from "./live.ts";
-import { DEFAULT_THRESHOLDS, formatHit, formatNumber, type HitThresholds, progressBar } from "./presentation.ts";
+import {
+  DEFAULT_THRESHOLDS,
+  formatHit,
+  formatNumber,
+  type HitThresholds,
+  hitLevel,
+  progressBar,
+} from "./presentation.ts";
 import { hitPct, tokenTotal } from "./stats.ts";
-
-function MiniBar(props: { filled: ReturnType<typeof progressBar>; success: RGBA; error: RGBA; muted: RGBA }) {
-  return (
-    <text wrapMode="none">
-      <span style={{ fg: props.success }}>{props.filled.filled}</span>
-      <Show when={props.filled.partial}>
-        <span style={{ fg: props.success, bg: props.error }}>{props.filled.partial}</span>
-      </Show>
-      <span style={{ fg: props.filled.unknown ? props.muted : props.error }}>{props.filled.empty}</span>
-    </text>
-  );
-}
+import { Bar } from "./view-components.tsx";
 
 export function CacheStatsSidebar(props: { sessionID: string; live: LiveStats; thresholds?: HitThresholds }) {
   const context = usePlugin();
@@ -28,18 +23,17 @@ export function CacheStatsSidebar(props: { sessionID: string; live: LiveStats; t
   const hit = () => (state().stats ? hitPct(state().stats!.acc) : -1);
   const thresholds = () => props.thresholds ?? DEFAULT_THRESHOLDS;
   const color = () => {
+    const muted = context.theme.text.muted;
+    if (state().stale) return context.theme.text.feedback.warning.base;
     const feedback = context.theme.text.feedback;
-    return state().stale
-      ? feedback.warning.base
-      : hit() >= thresholds().excellent
-        ? feedback.success.base
-        : hit() >= thresholds().good
-          ? feedback.info.base
-          : hit() >= thresholds().fair
-            ? feedback.warning.base
-            : hit() >= 0
-              ? feedback.error.base
-              : context.theme.text.muted;
+    const colors = {
+      success: feedback.success.base,
+      info: feedback.info.base,
+      warning: feedback.warning.base,
+      error: feedback.error.base,
+      muted,
+    };
+    return colors[hitLevel(hit(), thresholds()).color];
   };
   const bar = () => progressBar(hit(), 5);
   return (
@@ -52,12 +46,14 @@ export function CacheStatsSidebar(props: { sessionID: string; live: LiveStats; t
           <b>{state().stats ? formatHit(hit()) : state().stale ? "unavailable" : "loading…"}</b>
         </text>
         <Show when={state().stats}>
-          <MiniBar
-            filled={bar()}
-            success={context.theme.text.feedback.success.base}
-            error={context.theme.text.feedback.error.base}
-            muted={context.theme.text.muted}
-          />
+          <text wrapMode="none">
+            <Bar
+              bar={bar()}
+              success={context.theme.text.feedback.success.base}
+              error={context.theme.text.feedback.error.base}
+              muted={context.theme.text.muted}
+            />
+          </text>
         </Show>
         <Show when={state().stale && state().stats}>
           <text fg={context.theme.text.feedback.warning.base} flexShrink={0}>

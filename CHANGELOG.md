@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-17
 
 ### Added
 
@@ -15,7 +15,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- Totals always cover the selected session and all descendants; the scope filter has been removed.
+- Totals always cover the selected session and all descendants. The scope filter, its shortcut, and its preference have been removed.
+- JSON reports use version 2 and no longer include scope metadata.
 - Expanded the Usage view with cache-write and total-token averages and clearer compaction details.
 - Help now documents reading the numbers, hit levels, report behavior, session-tree accounting, and scrolling.
 - Updated the dialog header to `Cache Stats` and documented the new navigation behavior.
@@ -25,9 +26,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Summary fits its full two-column content, including pricing coverage and compaction, without clipping.
 - Compact header, tabs, and footer hints stay within the dialog at every supported width; tab counts hide where they would overflow.
-- Empty views can refresh with **Enter** as well as **r**.
+- Empty views, including Agents, can refresh with **Enter** as well as **r**.
 - Forked sessions refresh the parent tree when `session.forked` arrives.
 - Hit thresholds reject `fair: 0` so the Poor level remains reachable.
+- Paginated child-session requests keep their parent filter on every page.
+
+### Removed
+
+- Dialog scope selector, `f` shortcut, scope preference, and report scope metadata.
 
 ## [2.1.0] - 2026-12-16
 

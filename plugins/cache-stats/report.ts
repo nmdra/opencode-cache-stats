@@ -10,7 +10,7 @@ function usage(acc: Acc) {
 export function buildReport(stats: Collected, stale = false) {
   const savings = estimateSavings(stats.perModel, stats.pricing);
   return {
-    version: 1,
+    version: 2,
     session: { id: stats.sessionID, title: stats.title },
     capturedAt: new Date(stats.updatedAt).toISOString(),
     stale,

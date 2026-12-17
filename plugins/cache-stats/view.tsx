@@ -24,8 +24,9 @@ import { AgentsView } from "./view-agents.tsx";
 import { HitBar, ViewTabs } from "./view-components.tsx";
 import { HelpView } from "./view-help.tsx";
 import { ModelsView } from "./view-models.tsx";
+import { viewHasData } from "./view-state.ts";
 import { SummaryView } from "./view-summary.tsx";
-import type { Theme } from "./view-theme.ts";
+import type { Theme, ViewPresentation } from "./view-theme.ts";
 import { UsageView } from "./view-usage.tsx";
 
 const SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
@@ -59,10 +60,6 @@ export function CacheStatsView(props: {
         layout().width - `${formatHit(hit())} ${hitLevel(hit(), thresholds()).word}`.length - missLabel().length - 17,
       ),
     );
-  const models = createMemo(() =>
-    [...snapshot().perModel].sort((a, b) => hitPct(b[1]) - hitPct(a[1]) || b[1].reqs - a[1].reqs),
-  );
-  const subs = createMemo(() => [...snapshot().subs].sort((a, b) => b.hit - a.hit || b.reqs - a.reqs));
   const [frame, setFrame] = createSignal(0);
   createEffect(() => {
     if (!state().loading) return;
@@ -73,11 +70,7 @@ export function CacheStatsView(props: {
   const refresh = () => {
     void props.live.refresh(snapshot().sessionID);
   };
-  const emptyRefresh = () => {
-    if (view() === "summary" || view() === "usage") return snapshot().acc.reqs === 0 ? refresh : undefined;
-    if (view() === "models") return snapshot().perModel.size === 0 ? refresh : undefined;
-    return undefined;
-  };
+  const emptyRefresh = () => (viewHasData(view(), snapshot()) ? undefined : refresh);
   const theme: Theme = {
     get text() {
       return context.theme.text.base;
@@ -107,6 +100,7 @@ export function CacheStatsView(props: {
       return context.theme.text.feedback.error.base;
     },
   };
+  const presentation = createMemo<ViewPresentation>(() => ({ theme, thresholds: thresholds() }));
   let scroll: ScrollBoxRenderable | undefined;
   const syncScroll = () => {
     if (!scroll || scroll.isDestroyed) return;
@@ -295,33 +289,41 @@ export function CacheStatsView(props: {
             <Switch>
               <Match when={view() === "summary"}>
                 <SummaryView
-                  theme={theme}
+                  presentation={presentation()}
                   stats={snapshot()}
                   width={layout().bodyWidth}
                   twoColumns={layout().twoColumns}
                   pricing={snapshot().pricing}
-                  thresholds={thresholds()}
                   refresh={refresh}
                 />
               </Match>
               <Match when={view() === "models"}>
                 <ModelsView
-                  theme={theme}
-                  models={models()}
+                  presentation={presentation()}
+                  stats={snapshot()}
                   width={layout().bodyWidth}
                   pricing={snapshot().pricing}
-                  thresholds={thresholds()}
                   refresh={refresh}
                 />
               </Match>
               <Match when={view() === "usage"}>
-                <UsageView theme={theme} stats={snapshot()} pricing={snapshot().pricing} refresh={refresh} />
+                <UsageView
+                  presentation={presentation()}
+                  stats={snapshot()}
+                  pricing={snapshot().pricing}
+                  refresh={refresh}
+                />
               </Match>
               <Match when={view() === "agents"}>
-                <AgentsView theme={theme} subs={subs()} width={layout().bodyWidth} thresholds={thresholds()} />
+                <AgentsView
+                  presentation={presentation()}
+                  stats={snapshot()}
+                  width={layout().bodyWidth}
+                  refresh={refresh}
+                />
               </Match>
               <Match when={view() === "help"}>
-                <HelpView theme={theme} back={toggleHelp} thresholds={thresholds()} />
+                <HelpView presentation={presentation()} back={toggleHelp} />
               </Match>
             </Switch>
           </box>

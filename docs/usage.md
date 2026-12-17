@@ -37,7 +37,7 @@ Each model card is ranked by cache hit rate. It shows the model name, provider, 
 
 The view shows detailed token counts and shares first. It then shows counts of cache-read requests and requests without cache reads, averages per request, and recorded USD costs. The averages cover fresh input, cache reads, cache writes, output, total tokens, and cost. The **Share** column gives a percentage of total tokens. It does not use the cache hit rate denominator. **Cache-read requests** is a different measure from the cache hit rate in the header.
 
-If compaction messages exist, a separate section shows compaction counts, tokens, and cost. Otherwise, the view does not show this section. The combined cost includes assistant usage and recorded compaction usage. It excludes title generation and other auxiliary calls. Help explains accounting limits and how retries are counted. The main views do not repeat these details. When the session tree has no recorded usage, the view explains that usage appears after an assistant step records tokens and offers to refresh with `r` or `Enter`.
+If compaction messages exist, a separate section shows the step count, steps without recorded usage, tokens, and cost. Otherwise, the view does not show this section. The combined cost includes assistant usage and recorded compaction usage. It excludes title generation and other auxiliary calls. Help explains accounting limits and how retries are counted. The main views do not repeat these details. When the session tree has no recorded usage, the view explains that usage appears after an assistant step records tokens and offers to refresh with `r` or `Enter`.
 
 Costs do not use an approximation marker. Small nonzero amounts keep extra precision. Amounts below the display threshold show `<$0.00001`, not zero.
 
@@ -45,7 +45,7 @@ The **Recorded cost** section also shows **Est. cache savings** when pricing is 
 
 ### Agents
 
-Each subagent card is ranked by cache hit rate and shows its name, session ID, dominant model, cache hit rate, cache-read ratio, tokens, and cost. Each row includes that subagent's descendants. Rows can overlap. Do not add all rows to calculate the overall total. If the session tree has no subagents, the view explains that subagents appear when they run.
+Each subagent card is ranked by cache hit rate and shows its name, session ID, dominant model, cache hit rate, cache-read ratio, tokens, and cost. Each row includes that subagent's descendants. Rows can overlap. Do not add all rows to calculate the overall total. If the session tree has no subagents, the view explains that subagents appear when they run and offers to refresh with `r` or `Enter`.
 
 ## Data status
 

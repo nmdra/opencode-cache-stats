@@ -1,21 +1,22 @@
 /** @jsxImportSource @opentui/solid */
 import { createMemo, Show } from "solid-js";
 import type { Collected } from "./collect.ts";
-import { formatCost, formatNumber, formatSignedCost, type HitThresholds } from "./presentation.ts";
+import { formatCost, formatNumber } from "./presentation.ts";
 import { estimateSavings, type PricingIndex } from "./pricing.ts";
 import { tokenTotal } from "./stats.ts";
-import { EMPTY_REFRESH_LABEL, Empty, Metric, RecentTrend } from "./view-components.tsx";
-import type { Theme } from "./view-theme.ts";
+import { EMPTY_REFRESH_LABEL, Empty, Metric, RecentTrend, SavingsMetric } from "./view-components.tsx";
+import { viewHasData } from "./view-state.ts";
+import type { ViewPresentation } from "./view-theme.ts";
 
 export function SummaryView(props: {
-  theme: Theme;
+  presentation: ViewPresentation;
   stats: Collected;
   width: number;
   twoColumns: boolean;
   pricing: PricingIndex;
-  thresholds: HitThresholds;
   refresh: () => void;
 }) {
+  const theme = () => props.presentation.theme;
   const acc = () => props.stats.acc;
   const savings = createMemo(() => estimateSavings(props.stats.perModel, props.pricing));
   const coverage = createMemo(() => {
@@ -26,10 +27,10 @@ export function SummaryView(props: {
   const compactionSteps = () => `${props.stats.compaction.count} step${props.stats.compaction.count === 1 ? "" : "s"}`;
   return (
     <Show
-      when={acc().reqs > 0}
+      when={viewHasData("summary", props.stats)}
       fallback={
         <Empty
-          theme={props.theme}
+          theme={theme()}
           title={acc().count > 0 ? "Waiting for recorded usage" : "No assistant usage yet"}
           message={
             acc().count > 0
@@ -42,7 +43,7 @@ export function SummaryView(props: {
       }
     >
       <box flexDirection="column" gap={0}>
-        <text fg={props.theme.muted}>Assistant usage</text>
+        <text fg={theme().muted}>Assistant usage</text>
         <box flexDirection={props.twoColumns ? "row" : "column"} gap={props.twoColumns ? 3 : 0}>
           <box
             flexDirection="column"
@@ -50,14 +51,10 @@ export function SummaryView(props: {
             flexBasis={props.twoColumns ? 0 : undefined}
             minWidth={0}
           >
-            <Metric theme={props.theme} label="Requests" value={String(acc().reqs)} />
-            <Metric
-              theme={props.theme}
-              label="Cache-read requests"
-              value={`${acc().reqsWithCacheRead}/${acc().reqs}`}
-            />
-            <Metric theme={props.theme} label="Models" value={String(props.stats.perModel.size)} />
-            <Metric theme={props.theme} label="Subagents" value={String(props.stats.subagents)} />
+            <Metric theme={theme()} label="Requests" value={String(acc().reqs)} />
+            <Metric theme={theme()} label="Cache-read requests" value={`${acc().reqsWithCacheRead}/${acc().reqs}`} />
+            <Metric theme={theme()} label="Models" value={String(props.stats.perModel.size)} />
+            <Metric theme={theme()} label="Subagents" value={String(props.stats.subagents)} />
           </box>
           <box
             flexDirection="column"
@@ -65,48 +62,28 @@ export function SummaryView(props: {
             flexBasis={props.twoColumns ? 0 : undefined}
             minWidth={0}
           >
+            <Metric theme={theme()} label="Tokens" value={formatNumber(tokenTotal(acc()))} color={theme().number} />
+            <Metric theme={theme()} label="Cache read" value={formatNumber(acc().cacheRead)} color={theme().info} />
             <Metric
-              theme={props.theme}
-              label="Tokens"
-              value={formatNumber(tokenTotal(acc()))}
-              color={props.theme.number}
-            />
-            <Metric
-              theme={props.theme}
-              label="Cache read"
-              value={formatNumber(acc().cacheRead)}
-              color={props.theme.info}
-            />
-            <Metric
-              theme={props.theme}
+              theme={theme()}
               label="Cache write"
               value={formatNumber(acc().cacheWrite)}
-              color={props.theme.warning}
+              color={theme().warning}
             />
-            <Metric theme={props.theme} label="Cost" value={formatCost(acc().cost)} />
+            <Metric theme={theme()} label="Cost" value={formatCost(acc().cost)} />
             <Show when={savings()}>
-              <Metric
-                theme={props.theme}
-                label="Est. savings"
-                value={formatSignedCost(savings()!.usd)}
-                color={savings()!.usd >= 0 ? props.theme.success : props.theme.warning}
-              />
+              <SavingsMetric theme={theme()} label="Est. savings" usd={savings()!.usd} />
             </Show>
           </box>
         </box>
         <Show when={coverage()}>
-          <text fg={props.theme.muted}>{coverage()}</text>
+          <text fg={theme().muted}>{coverage()}</text>
         </Show>
-        <RecentTrend
-          theme={props.theme}
-          samples={props.stats.recent}
-          width={props.width}
-          thresholds={props.thresholds}
-        />
+        <RecentTrend presentation={props.presentation} samples={props.stats.recent} width={props.width} />
         <Show when={props.stats.compaction.count > 0}>
           <box marginTop={1}>
             <Metric
-              theme={props.theme}
+              theme={theme()}
               label={`Compaction · ${compactionSteps()} (separate)`}
               value={formatCost(props.stats.compaction.cost)}
             />

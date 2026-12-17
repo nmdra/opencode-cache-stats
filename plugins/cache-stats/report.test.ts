@@ -31,6 +31,7 @@ test("exports plain JSON with models, trends, and separate compaction", async ()
   const stats = await fixture();
   const result = buildReport(stats, true);
   assert.equal(result.assistant.reqs, 2);
+  assert.equal(result.version, 2);
   assert.equal(result.compaction.reqs, 2);
   assert.equal(result.models[0].reqs, 2);
   assert.deepEqual(
