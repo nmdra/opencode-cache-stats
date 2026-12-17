@@ -23,10 +23,10 @@
     "@opencode/theme": "2.5.1",
     "@opentui/core": "0.9.18",
     "@opentui/solid": "0.9.18",
-    "@types/node": "^24.0.0",
-    "solid-js": "^1.9.0",
-    "tsx": "^4.20.0",
-    "typescript": "^5.9.0"
+    "@types/node": "^26.6.12",
+    "solid-js": "^2.0.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
   },
   "overrides": {
     "seroval": "^1.7.2"
