@@ -30,8 +30,8 @@
     "tui"
   ],
   "dependencies": {
-    "@opencode/client": "2.5.1",
-    "@opencode/plugin": "2.5.1"
+    "@opencode/client": "2.6.6",
+    "@opencode/plugin": "2.6.6"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.8.0",
