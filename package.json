@@ -20,13 +20,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
-    "@opencode/theme": "2.5.1",
-    "@opentui/core": "0.9.18",
-    "@opentui/solid": "0.9.18",
-    "@types/node": "^24.0.0",
-    "solid-js": "^1.9.0",
-    "tsx": "^4.20.0",
-    "typescript": "^5.9.0"
+    "@opencode/theme": "2.6.6",
+    "@opentui/core": "0.9.19",
+    "@opentui/solid": "0.9.19",
+    "@types/node": "^26.6.12",
+    "solid-js": "^2.0.6",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "seroval": "^1.7.2"
