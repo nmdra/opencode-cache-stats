@@ -19,8 +19,8 @@
     "pack:plugin": "npm pack -w opencode-cache-stats --dry-run"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
-    "@opencode/theme": "2.6.6",
+    "@biomejs/biome": "^2.6.12",
+    "@opencode/theme": "2.6.7",
     "@opentui/core": "0.9.19",
     "@opentui/solid": "0.9.19",
     "@types/node": "^26.6.12",
